@@ -10,4 +10,23 @@
     <string name="stability_deep_detail" translatable="false">Extra buffer · Stable · 5s pre-buffer</string>
     <string name="stability_fast" translatable="false">Fast start + deep buffer</string>
     <string name="stability_fast_detail" translatable="false">Fast start · Stable · Pre-buffer off</string>
+    <string name="stability_hold_episodes" translatable="false">Hold OK for episodes</string>
+    <string name="stability_celsius" translatable="false">%1$d°C</string>
+    <string name="stability_fahrenheit" translatable="false">%1$d°F</string>
+    <string name="stability_feels" translatable="false">%1$s · Feels like %2$s</string>
+    <string name="stability_set_city" translatable="false">Set city</string>
+    <string name="stability_sync" translatable="false">Sync</string>
+    <string name="stability_syncing" translatable="false">Syncing…</string>
+    <string name="stability_manual" translatable="false">Manual only</string>
+    <string name="stability_daily" translatable="false">Daily</string>
+    <string name="stability_weekly" translatable="false">Weekly</string>
+    <string name="stability_days" translatable="false">Every %1$d days</string>
+    <string name="stability_mixed" translatable="false">Different schedules</string>
+    <string name="stability_now" translatable="false">Sync now</string>
+    <string name="stability_now_hint" translatable="false">Refresh channels, movies and series in the background. You can keep browsing.</string>
+    <string name="stability_schedule" translatable="false">Automatic sync</string>
+    <string name="stability_schedule_hint" translatable="false">%1$s · Android may delay updates while offline, asleep or playing video.</string>
+    <string name="stability_last" translatable="false">Last sync · %1$s</string>
+    <string name="stability_oldest" translatable="false">Oldest playlist sync · %1$s</string>
+    <string name="stability_never" translatable="false">No completed sync yet</string>
 </resources>

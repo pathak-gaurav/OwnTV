@@ -1594,6 +1594,11 @@ fun OwnTVShell(
             }
           }
             tv.own.owntv.features.shell.components.StageStatusCluster(
+                homeControls = {
+                    if (selectedSection == MainSection.HOME) {
+                        HomeStatusActions(shellVm, playlists, activePlaylistId, weatherInfo == null, homeFirstRowFocus)
+                    }
+                },
                 // Not on Sports: its header runs to the top right, and in a long language the pill
                 // covered its tabs.
                 continuePill = continueTarget?.takeIf { selectedSection != MainSection.SPORTS }?.let { target ->

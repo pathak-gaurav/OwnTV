@@ -220,6 +220,18 @@ class ShellViewModel(
     val activePlaylistId: StateFlow<Long> = settings.defaultSourceId
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), -1L)
 
+    val refreshModes = settings.playlistAutoRefresh
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun schedulePlaylists(ids: List<Long>, refresh: tv.own.owntv.core.settings.PlaylistRefresh) {
+        viewModelScope.launch { settings.setPlaylistAutoRefresh(ids, refresh) }
+    }
+
+    fun syncing(ids: List<Long>): Flow<Boolean> =
+        combine(ids.map { id -> catalogSyncScheduler.observeSync(id) }) { states ->
+            states.any { it is tv.own.owntv.core.sync.work.CatalogSyncState.Syncing }
+        }.distinctUntilChanged()
+
     /** Switch the active-playlist filter from the top-bar picker. Persists (survives restart). */
     fun setActivePlaylist(id: Long) {
         viewModelScope.launch { settings.setDefaultSource(id) }
@@ -230,12 +242,25 @@ class ShellViewModel(
      * Gated by the "Show weather" setting (OFF hides the chip) and honouring a manual location
      * override so users on a VPN get their real city instead of the VPN server's.
      */
+    val weatherEnabled = settings.weatherEnabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    val weatherLocation = settings.weatherLocation.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+    fun setWeatherLocation(city: String) {
+        viewModelScope.launch { settings.setWeatherLocation(city) }
+    }
+
     val weather: StateFlow<WeatherInfo?> =
         combine(connectivity.isOnline, settings.weatherEnabled, settings.weatherLocation) { online, enabled, loc ->
             Triple(online, enabled, loc)
         }.flatMapLatest { (online, enabled, loc) ->
             if (!online || !enabled) flowOf(null as WeatherInfo?)
-            else flow { emit(weatherRepository.get(loc)) }
+            else flow {
+                emit(null)
+                while (true) {
+                    val current = weatherRepository.get(loc)
+                    emit(current)
+                    kotlinx.coroutines.delay(if (current == null) 5 * 60_000L else 30 * 60_000L)
+                }
+            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null as WeatherInfo?)
 
     /** °F display for the weather chip (default °C). */

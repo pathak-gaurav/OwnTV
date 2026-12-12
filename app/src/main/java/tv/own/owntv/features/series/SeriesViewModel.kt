@@ -933,6 +933,16 @@ class SeriesViewModel(
         }
     }
 
+    /** Resolve the actual episode, including a Next up target, under the current profile. */
+    suspend fun seriesForEpisode(episodeId: Long): SeriesEntity? {
+        val episode = seriesDao.getEpisodeById(episodeId) ?: return null
+        val show = seriesDao.getSeriesById(episode.seriesId) ?: return null
+        val pid = currentProfileId() ?: return null
+        if (!tv.own.owntv.core.content.AdultCategoryClassifier.allows(pid, show.categoryId, profileDao, categoryDao) ||
+            customize.sealsCategory(pid, show.categoryId)) return null
+        return show
+    }
+
     fun openSeriesById(seriesId: Long) {
         viewModelScope.launch {
             val show = seriesDao.getSeriesById(seriesId) ?: return@launch

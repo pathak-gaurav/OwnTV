@@ -190,6 +190,14 @@ fun HomeScreen(
     val libraryLoadingTitles by vm.libraryLoadingTitles.collectAsStateWithLifecycle()
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val homeScope = rememberCoroutineScope()
+    val browseEpisodes: (Long) -> Unit = { episodeId ->
+        homeScope.launch {
+            seriesVm.seriesForEpisode(episodeId)?.let { show ->
+                heroPreviewEngine.stop()
+                onOpenSeries(show)
+            }
+        }
+    }
     val heroFocus = remember { FocusRequester() }
     val fallbackFocus = remember { FocusRequester() }
     val trendingPrimaryFocus = remember { FocusRequester() }
@@ -553,6 +561,7 @@ fun HomeScreen(
                                             focusedHeroIndex = -1
                                         }
                                     },
+                                    onBrowseEpisodes = browseEpisodes,
                                     onPlay = { item ->
                                         when (item) {
                                             is HeroItem.MovieHero -> onPlayMovie(item.movie.id, item.positionMs)
@@ -652,6 +661,7 @@ fun HomeScreen(
                                 items = state.continueSeries,
                                 start = contentStart,
                                 onItemClick = { onPlayEpisode(0L, it.targetItemId, it.positionMs) },
+                                onBrowseEpisodes = browseEpisodes,
                                 onFocus = onNonHeroFocused,
                                 firstItemFocusRequester = firstItemFocusRequester,
                                 track = track,
@@ -1177,6 +1187,7 @@ private fun KeepWatchingRow(
     firstFocusRequester: FocusRequester,
     onCardFocusChanged: (index: Int, hasFocus: Boolean) -> Unit,
     onPlay: (HeroItem) -> Unit,
+    onBrowseEpisodes: (Long) -> Unit,
     track: (FocusRequester) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1216,6 +1227,7 @@ private fun KeepWatchingRow(
                         is HeroItem.LiveHero -> item.channel.name
                     },
                     line = keepWatchingLine(item),
+                    onLongClick = if (item is HeroItem.SeriesHero) ({ onBrowseEpisodes(item.episode.id) }) else null,
                     onClick = { onPlay(item) },
                     width = w.mpx,
                     height = h.mpx,
@@ -1247,6 +1259,7 @@ private fun keepWatchingLine(item: HeroItem): String? {
         is HeroItem.MovieHero -> left
         is HeroItem.SeriesHero -> listOfNotNull(
             stringResource(R.string.content_season_episode, item.episode.seasonNumber, item.episode.episodeNumber),
+            stringResource(R.string.stability_hold_episodes),
             left,
         ).joinToString(" · ")
         is HeroItem.LiveHero -> relativeLastWatchedLabel(item.lastEngagementAt, System.currentTimeMillis())
@@ -1327,6 +1340,7 @@ private fun ContinuePosterRow(
     items: List<LauncherContinuationItem>,
     start: Dp,
     onItemClick: (LauncherContinuationItem) -> Unit,
+    onBrowseEpisodes: ((Long) -> Unit)? = null,
     onFocus: () -> Unit,
     firstItemFocusRequester: FocusRequester?,
     track: (FocusRequester) -> Unit,
@@ -1343,6 +1357,9 @@ private fun ContinuePosterRow(
                 StagePoster(
                     title = item.title,
                     onClick = { onItemClick(item) },
+                    onLongClick = onBrowseEpisodes?.let { browse -> { browse(item.targetItemId) } },
+                    line = if (onBrowseEpisodes != null) stringResource(R.string.stability_hold_episodes) else null,
+                    progress = item.durationMs.takeIf { it > 0L }?.let { item.positionMs.toFloat() / it },
                     width = 196.mpx,
                     height = 294.mpx,
                     modifier = Modifier

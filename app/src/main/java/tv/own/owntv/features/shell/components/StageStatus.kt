@@ -48,6 +48,7 @@ import tv.own.owntv.ui.theme.mpx
 import tv.own.owntv.ui.theme.mpxSp
 import tv.own.owntv.ui.theme.stageText
 import java.util.Date
+import kotlin.math.roundToInt
 
 /** The Continue pill's content: the icon, the small action label ("Resume") and the title. */
 data class ContinuePill(val icon: OwnTVIcon, val iconFilled: Boolean, val action: String, val title: String, val onClick: () -> Unit)
@@ -63,6 +64,7 @@ data class ContinuePill(val icon: OwnTVIcon, val iconFilled: Boolean, val action
  */
 @Composable
 fun StageStatusCluster(
+    homeControls: @Composable () -> Unit,
     continuePill: ContinuePill?,
     audioBar: (@Composable () -> Unit)?,
     playlistLabel: String,
@@ -84,6 +86,7 @@ fun StageStatusCluster(
     ) {
         // Top, not centred: a taller audio bar (focused / open) must not push the playlist pill down.
         Row(Modifier.padding(top = 6.mpx), horizontalArrangement = Arrangement.spacedBy(12.mpx), verticalAlignment = Alignment.Top) {
+            homeControls()
             when {
                 audioBar != null -> audioBar()
                 continuePill != null -> StagePill(
@@ -200,18 +203,23 @@ fun StageClock(weatherInfo: WeatherInfo?, fahrenheit: Boolean, colors: ClockColo
             if (weatherInfo != null) {
                 Text("·", style = sub, color = StageColors.Muted.copy(alpha = 0.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 WeatherConditionIcon(weatherInfo, Modifier.size(17.mpx))
-                val degrees = if (fahrenheit) (weatherInfo.temperatureC * 9 / 5 + 32).toInt() else weatherInfo.temperatureC.toInt()
+                fun degrees(c: Float) = (if (fahrenheit) c * 9 / 5 + 32 else c).roundToInt()
+                val unit = if (fahrenheit) R.string.stability_fahrenheit else R.string.stability_celsius
+                val current = stringResource(unit, degrees(weatherInfo.temperatureC))
+                val feels = weatherInfo.feelsLikeC
                 Text(
-                    if (weatherInfo.city.isNotBlank()) {
-                        stringResource(R.string.common_weather_degrees_city, degrees, weatherInfo.city)
-                    } else {
-                        stringResource(R.string.common_weather_degrees_city, degrees, "").trim()
-                    },
+                    if (feels == null) current else stringResource(
+                        R.string.stability_feels, current, stringResource(unit, degrees(feels)),
+                    ),
                     style = sub,
                     color = weatherColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (weatherInfo.city.isNotBlank()) {
+                    Text(weatherInfo.city, modifier = Modifier.widthIn(max = 125.mpx), style = sub,
+                        color = weatherColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

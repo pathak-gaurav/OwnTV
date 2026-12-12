@@ -13,6 +13,8 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.allowRgb565
 import coil3.request.crossfade
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okio.Path.Companion.toOkioPath
@@ -132,6 +134,14 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
             modules(coreModule, appModule, databaseModule, dataModule, playerModule)
         }
         Perf.stamp("koin-started")
+        appScope.launch {
+            GlobalContext.get().get<tv.own.owntv.core.settings.SettingsRepository>().playlistAutoRefresh
+                .map { modes -> modes.values.any { it.thresholdMs != null } }
+                .distinctUntilChanged()
+                .collect { enabled ->
+                    tv.own.owntv.core.sync.work.PlaylistRefreshWorker.schedule(this@OwnTVApp, enabled)
+                }
+        }
         // A chosen icon colour ("Later", the first-run pick, a restore) reaches the launcher when the app
         // is next in the background, never while it is on screen.
         tv.own.owntv.core.brand.AppIconSwitcher.start(this, GlobalContext.get().get())
