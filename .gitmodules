@@ -1,0 +1,4 @@
+[submodule "OwnTV_Core"]
+	path = OwnTV_Core
+	url = https://github.com/pathak-gaurav/OwnTV_Core.git
+	branch = playback-stability

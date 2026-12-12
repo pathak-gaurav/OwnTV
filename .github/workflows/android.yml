@@ -17,10 +17,7 @@ on:
 permissions:
   contents: write   # required so tag builds can create a Release
 
-# Core (tv.own.owntv:core, :player-core) and the mpv engine (tv.own.owntv:libmpv) resolve from OwnTV's
-# public Maven repository, https://ahxn00.github.io/OwnTV_Core/maven — no token, so fork pull requests
-# build exactly like the maintainer's. There is no owntv.corePath here: CI deliberately builds against
-# the PINNED artifact, which is what a release actually ships. Local builds use the composite.
+# Build both libraries from the pinned submodule. Native libmpv comes from the public Maven repository.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -92,6 +89,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          submodules: true
 
       - name: Set up JDK 25
         uses: actions/setup-java@v6
@@ -145,6 +144,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          submodules: true
 
       - name: Set up JDK 25
         uses: actions/setup-java@v6

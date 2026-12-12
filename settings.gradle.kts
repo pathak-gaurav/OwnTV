@@ -40,12 +40,12 @@ dependencyResolutionManagement {
     }
 }
 
-// Local development: build against core's own source instead of the published artifact, so a core
-// edit reaches this app with no publish step. Gradle substitutes the dependency automatically
-// because OwnTV_Core publishes under the same group and artifact ids this app asks for. CI leaves
-// owntv.corePath unset and resolves the pinned version instead.
-// Set it in ~/.gradle/gradle.properties, never here:  owntv.corePath=E:/MEGA/CODE/AI/OwnTV_Core
-providers.gradleProperty("owntv.corePath").orNull?.takeIf { it.isNotBlank() }?.let { includeBuild(it) }
+// Pin both engines to the tested fork. Keep the local source override for development.
+val playerSource = providers.gradleProperty("owntv.corePath").orNull?.takeIf { it.isNotBlank() } ?: "OwnTV_Core"
+check(file("$playerSource/settings.gradle.kts").isFile) {
+    "Missing player source. Run git submodule update --init --recursive."
+}
+includeBuild(playerSource)
 
 rootProject.name = "OwnTV"
 include(":app")
