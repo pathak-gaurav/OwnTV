@@ -648,20 +648,14 @@ class MovieViewModel(
     suspend fun savedPositionMs(movie: MovieEntity): Long =
         currentProfileId()?.let { progressDao.get(it, MediaType.MOVIE, movie.id)?.positionMs ?: 0 } ?: 0
 
-    /** Global "External player" toggle — screens must NOT open the fullscreen in-app player when on
-     *  (mounting it spins up an mpv instance even though play() branched to the external app). */
-    val externalPlayerOn: StateFlow<Boolean> = settings.externalPlayerMovies
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
     private val _openFailed = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     /** A film whose playable link could not be made (a Stalker portal that would not answer). */
     val openFailed: kotlinx.coroutines.flow.SharedFlow<Unit> = _openFailed
 
     /** Stalker movies resolve to a real URL at play time; anything else returns streamUrl as-is.
      *  Null = resolve failed (portal/auth error), already reported — the caller should not start playback. */
-    private suspend fun resolvedUrlOrNull(movie: MovieEntity): String? {
+    private suspend fun resolvedUrlOrNull(movie: MovieEntity, source: tv.own.owntv.core.database.entity.SourceEntity?): String? {
         if (tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(movie.streamUrl)) return null
-        val source = sourceDao.getById(movie.sourceId)
         if (!streamUrlResolver.needsResolve(source)) return movie.streamUrl
         return try {
             streamUrlResolver.resolve(source!!, movie.streamUrl, vod = true, movieId = movie.remoteId)
@@ -680,8 +674,8 @@ class MovieViewModel(
             val pid = currentProfileId()
             if (pid != null && (!tv.own.owntv.core.content.AdultCategoryClassifier.allows(pid, movie.categoryId, profileDao, categoryDao) || customize.sealsCategory(pid, movie.categoryId))) return@launch
             Log.d(TAG, "playExternal movieId=${movie.id}")
-            val url = resolvedUrlOrNull(movie) ?: return@launch
             val source = sourceDao.getById(movie.sourceId)
+            val url = resolvedUrlOrNull(movie, source) ?: return@launch
             externalPlayerLauncher.launch(
                 url = url,
                 title = movie.name,
@@ -697,8 +691,11 @@ class MovieViewModel(
         }
     }
 
-    fun play(movie: MovieEntity, startPositionMs: Long = 0) {
-        viewModelScope.launch {
+    private var opening: kotlinx.coroutines.Job? = null
+
+    fun play(movie: MovieEntity, startPositionMs: Long = 0, onInternal: () -> Unit = {}) {
+        opening?.cancel()
+        opening = viewModelScope.launch {
             val pid = currentProfileId()
             if (pid != null && (!tv.own.owntv.core.content.AdultCategoryClassifier.allows(pid, movie.categoryId, profileDao, categoryDao) || customize.sealsCategory(pid, movie.categoryId))) return@launch
             // External player (global toggle): hand the stream URL to an external app and skip the
@@ -711,8 +708,8 @@ class MovieViewModel(
             val jellyfin = tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(movie.streamUrl)
             if (!jellyfin && settings.externalPlayerMovies.first() && movie.drmConfig == null) {
                 Log.d(TAG, "play movieId=${movie.id} -> external player")
-                val url = resolvedUrlOrNull(movie) ?: return@launch
                 val source = sourceDao.getById(movie.sourceId)
+                val url = resolvedUrlOrNull(movie, source) ?: return@launch
                 externalPlayerLauncher.launch(
                     url = url,
                     title = movie.name,
@@ -731,7 +728,7 @@ class MovieViewModel(
             val sourceUa = source?.userAgent
             // Stalker: mint the playable URL right before playback (create_link, type=vod). The stored
             // streamUrl stays the cmd — it's the item's identity (engine pins, downloads, history).
-            val playUrl = if (jellyfin) movie.streamUrl else resolvedUrlOrNull(movie) ?: return@launch
+            val playUrl = if (jellyfin) movie.streamUrl else resolvedUrlOrNull(movie, source) ?: return@launch
             Log.d(TAG, "play movieId=${movie.id} profile=$pid startPositionMs=$startPositionMs")
             val pinKey = tv.own.owntv.core.player.enginePinKey(movie.sourceId, "MOVIE", movie.remoteId)
             player.play(
@@ -761,6 +758,8 @@ class MovieViewModel(
             )
             _playingMovie.value = movie
             playingRef = pid?.let { PlayingRef(movie, it, pinKey) }
+            opening = null
+            onInternal()
             // The film's TMDB details, looked up after playback has started: its title art for the
             // player bar, and its tmdbId as a stronger match for the OpenSubtitles search.
             val details = runCatching { metadata.resolveMovie(movie) }.getOrNull()
@@ -780,9 +779,7 @@ class MovieViewModel(
 
     suspend fun playByIdAsync(movieId: Long, startPositionMs: Long = 0, onInternal: () -> Unit = {}): Boolean {
         val movie = movieDao.getById(movieId) ?: return false
-        play(movie, startPositionMs)
-        if (!settings.externalPlayerMovies.first() || movie.drmConfig != null ||
-            tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(movie.streamUrl)) onInternal()
+        play(movie, startPositionMs, onInternal)
         return true
     }
 

@@ -21,11 +21,19 @@ Automatic previews wait 250 ms for focus to settle. They skip the global pre-buf
 
 For the fastest transition from the pane, choose ExoPlayer first for Live TV. You can still choose mpv. Switching engines requires a new open. Dolby Vision and Dolby audio depend on the stream, decoder, TV and audio setup.
 
+## Movies and episodes
+
+Hold Left or Right on the timeline to preview a jump. After the last press, the player waits 160 ms and seeks once to a nearby keyframe. The actual landing time can differ from the preview. For a few seconds after jumping, mpv can resume with one second of media. Its usual three-second refill then returns. Resume and intro skip retain their existing positioning.
+
+For an ordinary HTTP or HTTPS movie, open the bottom controls and move one step right from the MPV or ExoPlayer switch to **Play in external player**. The same action appears beside **Retry** if playback fails. Android lists compatible apps. A TV browser may appear if it accepts web links and the TV supports alternate intents.
+
+Choose only a trusted app. The stream URL may contain account details. Video players can also receive request headers and the current position, which some players ignore. OwnTV saves the point where you left its player and cannot read progress from another app. Protected content, Jellyfin sessions and catch-up archives stay in OwnTV.
+
 ## What to test
 
 Start with **Fast start + deep buffer**. Compare the same troublesome channel at the same quality for ten minutes in each player. Note the time to first picture, number of pauses, longest pause and whether playback recovers. Try a film separately.
 
-* After a live interruption, both engines target four seconds of playable media on Balanced. With pre-buffer off, ExoPlayer targets 350 ms of media to start live TV and 750 ms for films. These are buffer thresholds, not promises about opening time. Shorter live buffers limit the wait, and explicit pre-buffer choices take precedence.
+* After a live interruption, both engines target four seconds of playable media on Balanced. With pre-buffer off, ExoPlayer targets 350 ms of media to start live TV and 400 ms for films. Actual opening time also includes reading the file and starting the decoder. Shorter live buffers limit the wait, and explicit pre-buffer choices take precedence.
 * ExoPlayer gives an incoming response one chance to refill. Further delays to a reconnect require the playable buffer to grow.
 * mpv checks for a frozen clock even on the first frame. It also waits for three seconds of media after a film underrun on Auto.
 

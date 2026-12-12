@@ -188,6 +188,7 @@ fun OwnTVShell(
     var restoreTrendingSearchFocus by remember { mutableStateOf(false) }
     var trendingSearchActive by remember { mutableStateOf(false) }
     val player = koinInject<OwnTVPlayer>()
+    val externalLauncher = koinInject<tv.own.owntv.core.player.ExternalPlayerLauncher>()
     val channelVersions = koinInject<tv.own.owntv.core.live.ChannelVersions>()
     // Docked mini-player size (% of screen width) + position, configurable in Settings and from the
     // mini-player's own controls. Read straight from settings so both entry points stay in sync.
@@ -984,8 +985,7 @@ fun OwnTVShell(
             else -> when (val launch = launcherIntegrationRepository.resolveLaunch(pid, deepLink)) {
                 is LauncherLaunch.Movie -> {
                     onSelectSection(MainSection.MOVIES)
-                    movieVm.play(launch.movie, launch.startPositionMs)
-                    openFullscreen(MainSection.MOVIES)
+                    movieVm.play(launch.movie, launch.startPositionMs) { openFullscreen(MainSection.MOVIES) }
                     onDeepLinkConsumed()
                 }
                 is LauncherLaunch.Episode -> {
@@ -1965,6 +1965,9 @@ fun OwnTVShell(
                     // VOD engine toggle (movies/series only — live and catch-up channels keep their own
                     // engine handling above): flip the current item between mpv and ExoPlayer.
                     vodOnExo = if (!isLiveStream && !isTunedLive) vodExoActive else null,
+                    onExternalPlayer = if (!isLiveStream && !isTunedLive && player.canOpenExternally) {
+                        { if (player.openExternal(externalLauncher)) exitPlayer() }
+                    } else null,
                     onToggleVodEngine = if (!isLiveStream && !isTunedLive) player::toggleVodEngine else null,
                     // ADD SUBTITLES entry: movies/episodes only, and only when the play path set an
                     // item context. Opens the OpenSubtitles search overlay below.

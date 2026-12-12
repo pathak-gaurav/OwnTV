@@ -207,12 +207,6 @@ fun MoviesScreen(
     val downloadStates by vm.downloadStates.collectAsStateWithLifecycle()
     val movies = vm.movies.collectAsLazyPagingItems()
     val resumeMode by vm.resumeMode.collectAsStateWithLifecycle()
-    // Global external-player toggle: never mount the fullscreen in-app player (it spins up mpv)
-    // when playback is handed to an external app.
-    val externalPlayerOn by vm.externalPlayerOn.collectAsStateWithLifecycle()
-    val goFullscreen: (MovieEntity) -> Unit = {
-        if (!externalPlayerOn || tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(it.streamUrl)) onFullscreen()
-    }
 
     val selectedIndex = railItems.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
     val selectedItem = railItems.getOrNull(selectedIndex)
@@ -223,11 +217,11 @@ fun MoviesScreen(
     var resumePrompt by remember { mutableStateOf<Pair<MovieEntity, Long>?>(null) }
     val startMovie: (MovieEntity) -> Unit = { m ->
         scope.launch {
-            val pos = vm.savedPositionMs(m)
+            val pos = if (resumeMode == SettingsRepository.ResumeMode.NEVER) 0L else vm.savedPositionMs(m)
             when {
                 resumeMode == SettingsRepository.ResumeMode.ASK && pos >= 10_000 -> resumePrompt = m to pos
-                resumeMode == SettingsRepository.ResumeMode.AUTO && pos > 0 -> { vm.play(m, pos); goFullscreen(m) }
-                else -> { vm.play(m, 0); goFullscreen(m) }
+                resumeMode == SettingsRepository.ResumeMode.AUTO && pos > 0 -> { vm.play(m, pos, onFullscreen) }
+                else -> { vm.play(m, 0, onFullscreen) }
             }
         }
     }
@@ -873,8 +867,8 @@ fun MoviesScreen(
     resumePrompt?.let { (m, pos) ->
         ResumeDialog(
             positionMs = pos,
-            onResume = { resumePrompt = null; vm.play(m, pos); goFullscreen(m) },
-            onStartOver = { resumePrompt = null; vm.play(m, 0); goFullscreen(m) },
+            onResume = { resumePrompt = null; vm.play(m, pos, onFullscreen) },
+            onStartOver = { resumePrompt = null; vm.play(m, 0, onFullscreen) },
             onDismiss = { resumePrompt = null },
         )
     }
@@ -898,7 +892,7 @@ fun MoviesScreen(
                 trailerKey?.let { contextMovie = null; trailerTitle = m.name; trailerVideoKey = it }
             })
             // One-off external playback, independent of the global "External player" toggle.
-            if (!tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(m.streamUrl)) add(MenuAction("play_external", stringResource(R.string.content_play_external_short), OwnTVIcon.EXTERNAL, group = VodGroupWatch) {
+            if (m.drmConfig == null && !tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(m.streamUrl)) add(MenuAction("play_external", stringResource(R.string.content_play_external_short), OwnTVIcon.EXTERNAL, group = VodGroupWatch) {
                 contextMovie = null; vm.playExternal(m)
             })
             add(MenuAction("favourite", stringResource(if (favoriteIds.contains(m.id)) R.string.content_remove_favourite else R.string.content_add_favourite), OwnTVIcon.FAVORITE, group = VodGroupLibrary) {

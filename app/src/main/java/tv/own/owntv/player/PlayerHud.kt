@@ -195,6 +195,7 @@ fun PlayerHud(
     // true = currently playing on ExoPlayer.
     vodOnExo: Boolean? = null,
     onToggleVodEngine: (() -> Unit)? = null,
+    onExternalPlayer: (() -> Unit)? = null,
     // Movie/episode only: open the OpenSubtitles search from the Subtitles dialog.
     // Null for Live TV and when there's no current-item context, which hides the ADD SUBTITLES row.
     onSearchSubtitles: (() -> Unit)? = null,
@@ -243,6 +244,7 @@ fun PlayerHud(
     val layoutDirection = LocalLayoutDirection.current
     val isPlaying by player.isPlaying.collectAsStateWithLifecycle()
     val position = player.position.collectAsStateWithLifecycle()
+    val scrub = player.scrubTarget.collectAsStateWithLifecycle()
     val duration by player.duration.collectAsStateWithLifecycle()
     val buffering by player.buffering.collectAsStateWithLifecycle()
     val error by player.error.collectAsStateWithLifecycle()
@@ -781,7 +783,7 @@ fun PlayerHud(
                 BottomBar(
                     seekFocus = seekFocus,
                     seekUpFocus = if (showSkipPill) skipFocus else null,
-                    player = player, isLive = isLive, position = { position.value }, duration = duration,
+                    player = player, isLive = isLive, position = { scrub.value ?: position.value }, duration = duration,
                     volume = volume, audioCount = audioCount, subCount = subCount, zoomMode = zoomMode,
                     speedLabel = formatSpeed(speed),
                     onScrubLive = onScrubLive, timeshiftOffset = timeshiftOffset, onGoToLive = onGoToLive,
@@ -793,7 +795,7 @@ fun PlayerHud(
                     onOtherChannels = onOtherChannels, otherChannelsCount = otherChannelsCount,
                     hasSources = sources != null,
                     compatMode = compatMode, onToggleCompatMode = toggleCompat,
-                    vodOnExo = vodOnExo, onToggleVodEngine = toggleVod,
+                    vodOnExo = vodOnExo, onToggleVodEngine = toggleVod, onExternalPlayer = onExternalPlayer,
                     onInfo = { showInfo = !showInfo }, infoOn = showInfo,
                     onReport = {
                         val meta = player.currentMeta.value
@@ -942,7 +944,12 @@ fun PlayerHud(
                         )
                     }
                 } else {
-                    tv.own.owntv.ui.stage.StageButton(stringResource(R.string.common_retry), onClick = { player.retry() }, modifier = Modifier.focusRequester(retryFocus), icon = OwnTVIcon.PLAY, tinted = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        tv.own.owntv.ui.stage.StageButton(stringResource(R.string.common_retry), onClick = { player.retry() }, modifier = Modifier.focusRequester(retryFocus), icon = OwnTVIcon.PLAY, tinted = true)
+                        if (onExternalPlayer != null) {
+                            tv.own.owntv.ui.stage.StageButton(stringResource(R.string.content_play_external_short), onClick = onExternalPlayer, icon = OwnTVIcon.EXTERNAL)
+                        }
+                    }
                 }
             }
             // A provider wait looks like loading, because that is what it is: the channel is queued behind
