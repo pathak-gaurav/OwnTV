@@ -1467,12 +1467,11 @@ class LiveViewModel(
         }
         viewModelScope.launch { player.archiveEnded.collect { continueAfterCatchup() } }
         viewModelScope.launch { player.archiveStalled.collect { liveAfterStall() } }
-        // On a 2 GB TV the preview pane decodes at most 720p — a second full-size
-        // decoder re-tuning on every focus step is the heaviest background cost there. Lifted the moment
-        // the channel goes full-screen, so the promoted stream switches up to its full variant.
-        if (tv.own.owntv.core.player.PlayerBudget.of(appContext).lowSpec) {
-            viewModelScope.launch {
-                liveOnExo.collect { fullScreen -> previewEngine.setMaxVideoHeight(if (fullScreen) null else PREVIEW_MAX_HEIGHT) }
+        // The pane is small even on a powerful TV. Avoid fetching UHD variants while
+        // browsing. Promotion restores the user's normal quality policy on the same player.
+        viewModelScope.launch {
+            liveOnExo.collect { fullScreen ->
+                previewEngine.setMaxVideoHeight(if (fullScreen) null else PREVIEW_MAX_HEIGHT)
             }
         }
     }
@@ -2463,7 +2462,7 @@ class LiveViewModel(
 
         /** How long a channel must stay tuned before it counts as watched — see [recordLiveHistory]. */
         const val HISTORY_DEBOUNCE_MS = 5_000L
-        /** The preview pane's video ceiling on a 2 GB TV. */
+        /** Video ceiling for the preview pane when adaptive variants are available. */
         const val PREVIEW_MAX_HEIGHT = 720
         const val TAG = "OwnTVHome"
         // In-player channel lists: one category is normally far smaller, but cap the uncategorized

@@ -180,14 +180,14 @@ fun LiveScreen(
     // this screen, and stopping here would abort the stream that was just started. Playback is
     // stopped on fullscreen exit (shell BackHandler) instead.
 
-    // In-pane preview: play the focused channel after the focus settles (700ms). Disabled while the
+    // In-pane preview: play the focused channel after the focus settles (250ms). Disabled while the
     // fullscreen/mini player owns the surface (previewEnabled=false) to avoid two surfaces fighting.
     LaunchedEffect(previewChannel?.id, effectivePreview, previewArmed, previewOnOk) {
         // previewArmed gates the case where the last channel was restored on startup — we don't auto-preview
         // it until the user actually focuses a channel (then it plays normally).
         if (previewOnOk || !effectivePreview || !previewArmed) return@LaunchedEffect
         val ch = previewChannel ?: return@LaunchedEffect
-        delay(700)
+        delay(250)
         vm.playPreview(ch)
     }
     // With "OK previews first" the pane plays only what OK chose (or the channel just watched full

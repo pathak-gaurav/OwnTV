@@ -2,7 +2,7 @@
 
 [**Download the latest signed APK**](https://github.com/pathak-gaurav/OwnTV/releases/latest/download/OwnTV-Stability.apk) · [Release notes and checksum](https://github.com/pathak-gaurav/OwnTV/releases/latest) · [Playback guide](PLAYBACK.md)
 
-This independent fork of [OwnTV](https://github.com/ahXN00/OwnTV) installs beside the original app and checks only this fork for updates. Try **Live playback preset** in the live tuning settings. Start with **Smooth** or choose **Extra buffer** for a less reliable connection.
+This independent fork of [OwnTV](https://github.com/ahXN00/OwnTV) installs beside the original app and checks only this fork for updates. Try **Live playback preset** in the live tuning settings. Choose **Fast start + deep buffer** for a quicker first picture, or **Extra buffer** if you prefer a longer initial wait.
 
 <p align="center">
   <picture>

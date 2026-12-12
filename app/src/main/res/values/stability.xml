@@ -8,4 +8,6 @@
     <string name="stability_quick_detail" translatable="false">Quick start · Balanced · Pre-buffer off</string>
     <string name="stability_smooth_detail" translatable="false">Smooth · Stable · 2s pre-buffer</string>
     <string name="stability_deep_detail" translatable="false">Extra buffer · Stable · 5s pre-buffer</string>
+    <string name="stability_fast" translatable="false">Fast start + deep buffer</string>
+    <string name="stability_fast_detail" translatable="false">Fast start · Stable · Pre-buffer off</string>
 </resources>

@@ -2046,6 +2046,7 @@ private fun dialogForQuickKey(key: String): Dialog? = when (key) {
 
 private enum class LivePreset(val mode: LiveLatency, val seconds: Int, val label: Int, val detail: Int) {
     QUICK(LiveLatency.BALANCED, 0, R.string.stability_quick, R.string.stability_quick_detail),
+    FAST_STABLE(LiveLatency.STABLE, 0, R.string.stability_fast, R.string.stability_fast_detail),
     SMOOTH(LiveLatency.STABLE, 2, R.string.stability_smooth, R.string.stability_smooth_detail),
     DEEP(LiveLatency.STABLE, 5, R.string.stability_deep, R.string.stability_deep_detail),
 }
