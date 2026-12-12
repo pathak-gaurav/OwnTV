@@ -826,7 +826,7 @@ internal fun playlistAutoRefreshLabel(refresh: PlaylistRefresh): String =
  * wording and bounds.
  */
 @Composable
-private fun ManualDaysDialog(initialDays: Int, onConfirm: (Int) -> Unit, onDismiss: () -> Unit) {
+internal fun ManualDaysDialog(initialDays: Int, onConfirm: (Int) -> Unit, onDismiss: () -> Unit) {
     DayStepperDialog(
         title = stringResource(R.string.settings_sources_refresh_days_title),
         hint = stringResource(R.string.settings_sources_refresh_days_hint),

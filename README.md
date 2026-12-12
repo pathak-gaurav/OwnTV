@@ -7,7 +7,7 @@ This independent fork of [OwnTV](https://github.com/ahXN00/OwnTV) installs besid
 ## Home shortcuts
 
 * Choose **Sync** beside Resume to update channels, movies and series while you browse. **Sync now** refreshes enabled categories for the selected playlist. In All playlists it refreshes the active profile’s playlists together. The menu shows the last successful sync, or the oldest one in a group.
-* Choose **Sync → Automatic sync** for manual only, app startup, 6 hours, 12 hours, daily, 48 hours or weekly. Android checks for due updates roughly every 30 minutes when a timed schedule is configured. Updates may wait for connectivity, power or playback to end. The guide has its own refresh settings.
+* Choose **Sync → Automatic sync** for manual only, app startup, 6 hours, 12 hours, daily, 48 hours, weekly or a custom interval of 1–99 days. Android checks for due updates roughly every 30 minutes when a timed schedule is configured. Updates may wait for connectivity, power or playback to end. The guide has its own refresh settings.
 * Press OK to resume a series. **Hold OK** on a series in Keep watching or Continue watching series to browse its seasons and episodes.
 * The clock shows the local temperature and **Feels like** when available. Celsius is the default. If automatic location fails, select **Set city** on Home. Use **Settings → Appearance → Date, time & weather** to change units or override the location when using a VPN.
 

@@ -20,7 +20,7 @@
     <string name="stability_manual" translatable="false">Manual only</string>
     <string name="stability_daily" translatable="false">Daily</string>
     <string name="stability_weekly" translatable="false">Weekly</string>
-    <string name="stability_days" translatable="false">Every %1$d days</string>
+    <string name="stability_custom_days" translatable="false">Custom interval in days</string>
     <string name="stability_mixed" translatable="false">Different schedules</string>
     <string name="stability_now" translatable="false">Sync now</string>
     <string name="stability_now_hint" translatable="false">Refresh channels, movies and series in the background. You can keep browsing.</string>

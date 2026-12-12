@@ -61,6 +61,7 @@ internal fun HomeStatusActions(
     val busy by remember(ids) { vm.syncing(ids) }.collectAsStateWithLifecycle(false)
     var menu by remember(ids) { mutableStateOf(false) }
     var schedule by remember(ids) { mutableStateOf(false) }
+    var customDays by remember(ids) { mutableStateOf(false) }
     StagePill(
         text = stringResource(if (busy) R.string.stability_syncing else R.string.stability_sync),
         icon = OwnTVIcon.REFRESH, highlighted = busy, modifier = button, onClick = { menu = true },
@@ -79,15 +80,35 @@ internal fun HomeStatusActions(
     )
     val label = choices.firstOrNull { it.first == current }?.second
         ?: if (current == null) stringResource(R.string.stability_mixed)
-        else stringResource(R.string.stability_days, current.manualDays)
+        else tv.own.owntv.features.setup.playlistAutoRefreshLabel(current)
     val name = targets.singleOrNull()?.name ?: stringResource(R.string.content_all_playlists)
+    if (customDays) {
+        tv.own.owntv.features.setup.ManualDaysDialog(
+            initialDays = current?.manualDays ?: PlaylistRefresh.DEFAULT_MANUAL_DAYS,
+            onConfirm = { days ->
+                vm.schedulePlaylists(ids, PlaylistRefresh(PlaylistAutoRefresh.MANUAL, days))
+                customDays = false
+                schedule = false
+            },
+            onDismiss = { customDays = false },
+        )
+        return
+    }
     if (schedule) {
+        val customKey = PlaylistAutoRefresh.MANUAL.name
         PickerDialog(
             title = stringResource(R.string.stability_schedule),
             subtitle = stringResource(R.string.stability_schedule_hint, name),
-            options = choices.map { it.first.serialize() to it.second },
-            selected = current?.serialize().orEmpty(),
-            onSelect = { vm.schedulePlaylists(ids, PlaylistRefresh.parse(it)); schedule = false },
+            options = choices.map { it.first.serialize() to it.second } +
+                (customKey to stringResource(R.string.stability_custom_days)),
+            selected = if (current != null && choices.none { it.first == current }) customKey else current?.serialize().orEmpty(),
+            onSelect = { key ->
+                if (key == customKey) customDays = true
+                else {
+                    vm.schedulePlaylists(ids, PlaylistRefresh.parse(key))
+                    schedule = false
+                }
+            },
             onDismiss = { schedule = false },
         )
         return
@@ -105,7 +126,7 @@ internal fun HomeStatusActions(
             title = stringResource(if (busy) R.string.stability_syncing else R.string.stability_now),
             subtitle = stringResource(R.string.stability_now_hint),
             modifier = Modifier.focusRequester(first),
-            onClick = { if (!busy) vm.resync(targets); menu = false },
+            onClick = { vm.resync(targets); menu = false },
         )
         StagePopupOption(
             title = stringResource(R.string.stability_schedule),
