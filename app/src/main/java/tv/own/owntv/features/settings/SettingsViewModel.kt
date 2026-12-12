@@ -933,6 +933,10 @@ class SettingsViewModel(
         settings.liveLatencyMode
             .map { tv.own.owntv.core.settings.LiveLatency.fromName(it) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), tv.own.owntv.core.settings.LiveLatency.DEFAULT)
+    fun setLivePreset(mode: tv.own.owntv.core.settings.LiveLatency, seconds: Int) {
+        viewModelScope.launch { settings.setLivePreset(mode, seconds) }
+    }
+
     fun setLiveLatencyMode(mode: tv.own.owntv.core.settings.LiveLatency) {
         viewModelScope.launch { settings.setLiveLatencyMode(mode.name) }
     }

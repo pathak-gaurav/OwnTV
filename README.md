@@ -1,3 +1,9 @@
+# OwnTV Stability
+
+[**Download the latest signed APK**](https://github.com/pathak-gaurav/OwnTV/releases/latest/download/OwnTV-Stability.apk) · [Release notes and checksum](https://github.com/pathak-gaurav/OwnTV/releases/latest) · [Playback guide](PLAYBACK.md)
+
+This independent fork of [OwnTV](https://github.com/ahXN00/OwnTV) installs beside the original app and checks only this fork for updates. Try **Live playback preset** in the live tuning settings. Start with **Smooth** or choose **Extra buffer** for a less reliable connection.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="extras/brand/app-logos/logo_eggshell_light.png">
@@ -193,40 +199,21 @@ OwnTV_Mobile/  (separate repo, the phone and tablet app on the same core)
 
 ## 📥 Installing (Fire TV / Android TV)
 
-Grab the signed APK from the [**latest release**](https://github.com/ahXN00/OwnTV/releases/latest).
-This link always points at the newest build:
+Download [OwnTV-Stability.apk](https://github.com/pathak-gaurav/OwnTV/releases/latest/download/OwnTV-Stability.apk) for ARM or ARM64 TVs running Android 8 or newer. Transfer it by USB or use a TV file transfer app. Open the APK on the TV and confirm installation.
 
+The original app keeps its own settings. Add your playlist in **OwnTV Stability** or restore your backup. To upgrade this fork, install a newer signed release over it.
+
+## Building from source
+
+Clone with the pinned playback library included.
+
+```sh
+git clone --recurse-submodules --branch playback-stability https://github.com/pathak-gaurav/OwnTV.git
+cd OwnTV
+./gradlew :app:assembleStandardDebug
 ```
-https://github.com/ahXN00/OwnTV/releases/latest/download/OwnTV.apk
-```
 
-- **Fire TV** — install **Downloader** (by AFTVnews), then enter code **`4308278`**. Enable *Apps from
-  Unknown Sources* if prompted.
-- **Android TV / Google TV** — Downloader is on Google Play too, so the same code works. Or sideload
-  with *Send files to TV*, a USB drive, or `adb install OwnTV.apk`.
-
-> Install only from this repository's Releases. Each release ships **two APKs**:
-> `OwnTV.apk` (arm — every real TV box, and what the Downloader code fetches) and
-> `OwnTV-x86_64-vX.X.X.apk` (emulators and rare Intel boxes).
-
-## 🛠️ Building & running
-
-> Only if you want to build from source — otherwise just
-> **[install the APK](#-installing-fire-tv--android-tv)**.
-
-Half the app lives in the separate [OwnTV_Core](https://github.com/ahXN00/OwnTV_Core) repository;
-Gradle downloads it from OwnTV's public Maven repository by itself — **no account or token needed**.
-
-1. **Get the code** — `git clone https://github.com/ahXN00/OwnTV.git` (or download the ZIP).
-2. **Open it** in [Android Studio](https://developer.android.com/studio) and let Gradle sync.
-3. **Pick the build variant** — `standard` for real devices and arm emulators, `x86_64` for x86_64
-   emulators. This matters: the native player only loads on a matching ABI.
-4. **Run** ▶. Minimum **Android 8.0 / API 26**.
-
-Command line: `./gradlew assembleDebug` (`gradlew.bat` on Windows). The APK lands in
-`app/build/outputs/apk/`.
-
-**Tested on** a real TCL Google TV and the Android Studio emulator (Android TV and Google TV images).
+Use JDK 25 and Android SDK 37. On Windows run `gradlew.bat`. A locally signed debug build cannot update the published release.
 
 ## 🤝 Contributing
 

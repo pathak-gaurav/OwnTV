@@ -2,6 +2,18 @@
 
 This branch builds a separate Android TV app named **OwnTV Stability**. It uses its own storage, so you can keep the original app installed. Add your playlist to the new app or restore a trusted OwnTV backup. Stop playback in the original app first if your provider limits simultaneous streams.
 
+## Live playback preset
+
+Open the live tuning section of Video player settings. Changes take effect on the next channel open. Each preset updates two global controls together. Per-playlist overrides still win.
+
+| Preset | Live latency | Pre-buffer | Best for |
+| --- | --- | --- | --- |
+| Quick start | Balanced | Off | Switching channels quickly |
+| Smooth | Stable | 2 seconds | Occasional network dips |
+| Extra buffer | Stable | 5 seconds | Frequent short interruptions |
+
+Adjust either control independently to fine-tune playback. Other combinations display as Custom.
+
 ## What to test
 
 Start with **Balanced** live latency and **Pre-buffer Off**. Compare the same troublesome channel at the same quality for ten minutes in each player. Note the time to first picture, number of pauses, longest pause and whether playback recovers. Try a film separately.

@@ -29,6 +29,7 @@ import org.koin.androidx.compose.koinViewModel
 import androidx.tv.material3.Text
 import tv.own.owntv.core.database.entity.FOLLOW_GLOBAL_LATENCY_SECS
 import tv.own.owntv.R
+import tv.own.owntv.core.settings.LiveLatency
 import tv.own.owntv.core.settings.SubtitleStyle
 import tv.own.owntv.player.ZoomMode
 import tv.own.owntv.player.alignment
@@ -604,6 +605,7 @@ internal fun VideoPlayerGroupRows(
     val liveLatency by vm.liveLatencyMode.collectAsStateWithLifecycle()
     val liveCustomSecs by vm.liveLatencyCustomSecs.collectAsStateWithLifecycle()
     val livePreroll by vm.livePrerollSecs.collectAsStateWithLifecycle()
+    val preset = LivePreset.entries.firstOrNull { it.mode == liveLatency && it.seconds == livePreroll }
     val liveTuneTimeout by vm.liveTuneTimeoutSecs.collectAsStateWithLifecycle()
     // The playback settings that Quick and Settings search also offer. Their rows live here, so these
     // groups are the one complete list; a pin or a search result is a shortcut to the same value.
@@ -1076,6 +1078,16 @@ internal fun VideoPlayerGroupRows(
                     }
                     SECTION_LIVE_TUNING -> {
         KeyedSettingRow(
+            icon = OwnTVIcon.LIVE_TV,
+            title = stringResource(R.string.stability_preset),
+            desc = stringResource(R.string.stability_hint),
+            value = SettingValue.Choice(stringResource(preset?.label ?: R.string.settings_live_latency_custom)),
+            choices = LivePreset.entries.map { stringResource(it.detail) },
+            chosen = preset?.ordinal ?: -1,
+            modifier = Modifier.focusRequester(dialogRowFocus.getValue(Dialog.LIVE_PRESET)),
+            onClick = { savedScroll = scrollState.value; dialog = Dialog.LIVE_PRESET },
+        )
+        KeyedSettingRow(
             quickKey = "vp_live_latency",
             choices = tv.own.owntv.core.settings.LiveLatency.entries.map { stringResource(liveLatencyLabelRes(it)) },
             chosen = liveLatency.ordinal,
@@ -1521,6 +1533,17 @@ internal fun VideoPlayerGroupRows(
             format = { outputAudioDelayValue(audioOutput, it) },
             onSet = { vm.setOutputAudioDelay(audioOutput, it) },
             onReset = { vm.setOutputAudioDelay(audioOutput, 0) },
+            onDismiss = { dialog = Dialog.NONE },
+        )
+        Dialog.LIVE_PRESET -> PickerDialog(
+            title = stringResource(R.string.stability_preset),
+            options = LivePreset.entries.map { it.name to stringResource(it.detail) },
+            selected = preset?.name.orEmpty(),
+            onSelect = { key ->
+                val choice = LivePreset.valueOf(key)
+                vm.setLivePreset(choice.mode, choice.seconds)
+                dialog = Dialog.NONE
+            },
             onDismiss = { dialog = Dialog.NONE },
         )
         Dialog.LIVE_LATENCY -> PickerDialog(
@@ -2021,7 +2044,13 @@ private fun dialogForQuickKey(key: String): Dialog? = when (key) {
     else -> null
 }
 
-private enum class Dialog { NONE, LIVE_ENGINE, LIVE_ENGINE_SOURCES, LIVE_ENGINE_SOURCE, LIVE_LATENCY_SOURCES, LIVE_LATENCY_SOURCE, LIVE_LATENCY_CUSTOM_SOURCE, VOD_ENGINE, VOD_ENGINE_SOURCES, VOD_ENGINE_SOURCE, ZOOM, VOLUME, RESET_SAVED_ZOOM, RESET_SAVED_VOLUME, RESET_SAVED_AUDIO_DELAY, SEEK_STEP, LIVE_REWIND_STEP, SUB_STYLE, SUB_LANG, AUDIO_LANG, SURROUND, FFMPEG_AUDIO, AUDIO_SYNC, OUTPUT_AUDIO_DELAY, RESUME, LIVE_LATENCY, LIVE_CUSTOM, LIVE_PREROLL, LIVE_TUNE_TIMEOUT, LIVE_TUNE_TIMEOUT_SOURCES, LIVE_TUNE_TIMEOUT_SOURCE, LIVE_PREROLL_SOURCES, LIVE_PREROLL_SOURCE, EXTERNAL_PLAYER, PREVIEW_ON_OK, RESET_PINS, RESET_LIVE_PINS, AFR_WARNING, AFR_LIVE_WARNING, AFR_PAUSE, VOD_BUFFER, VOD_TIMEOUT, VOD_RECONNECTS, TIMESHIFT_WINDOW, TIMESHIFT_RESUME, MAX_QUALITY, LIVE_PREVIEW_PANEL, MINI_PLAYER, MULTIVIEW_TILES, MULTIVIEW_WARNING }
+private enum class LivePreset(val mode: LiveLatency, val seconds: Int, val label: Int, val detail: Int) {
+    QUICK(LiveLatency.BALANCED, 0, R.string.stability_quick, R.string.stability_quick_detail),
+    SMOOTH(LiveLatency.STABLE, 2, R.string.stability_smooth, R.string.stability_smooth_detail),
+    DEEP(LiveLatency.STABLE, 5, R.string.stability_deep, R.string.stability_deep_detail),
+}
+
+private enum class Dialog { NONE, LIVE_PRESET, LIVE_ENGINE, LIVE_ENGINE_SOURCES, LIVE_ENGINE_SOURCE, LIVE_LATENCY_SOURCES, LIVE_LATENCY_SOURCE, LIVE_LATENCY_CUSTOM_SOURCE, VOD_ENGINE, VOD_ENGINE_SOURCES, VOD_ENGINE_SOURCE, ZOOM, VOLUME, RESET_SAVED_ZOOM, RESET_SAVED_VOLUME, RESET_SAVED_AUDIO_DELAY, SEEK_STEP, LIVE_REWIND_STEP, SUB_STYLE, SUB_LANG, AUDIO_LANG, SURROUND, FFMPEG_AUDIO, AUDIO_SYNC, OUTPUT_AUDIO_DELAY, RESUME, LIVE_LATENCY, LIVE_CUSTOM, LIVE_PREROLL, LIVE_TUNE_TIMEOUT, LIVE_TUNE_TIMEOUT_SOURCES, LIVE_TUNE_TIMEOUT_SOURCE, LIVE_PREROLL_SOURCES, LIVE_PREROLL_SOURCE, EXTERNAL_PLAYER, PREVIEW_ON_OK, RESET_PINS, RESET_LIVE_PINS, AFR_WARNING, AFR_LIVE_WARNING, AFR_PAUSE, VOD_BUFFER, VOD_TIMEOUT, VOD_RECONNECTS, TIMESHIFT_WINDOW, TIMESHIFT_RESUME, MAX_QUALITY, LIVE_PREVIEW_PANEL, MINI_PLAYER, MULTIVIEW_TILES, MULTIVIEW_WARNING }
 
 /** "Auto" for 0, else seconds ("60s") — the film buffer and network timeout choices. */
 @Composable

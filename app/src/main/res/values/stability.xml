@@ -1,3 +1,11 @@
 <resources>
     <string name="stability_app_name" translatable="false">OwnTV Stability</string>
+    <string name="stability_preset" translatable="false">Live playback preset</string>
+    <string name="stability_hint" translatable="false">Set latency and pre-buffer together. Longer waits help on uneven connections. Playlist overrides still apply.</string>
+    <string name="stability_quick" translatable="false">Quick start</string>
+    <string name="stability_smooth" translatable="false">Smooth</string>
+    <string name="stability_deep" translatable="false">Extra buffer</string>
+    <string name="stability_quick_detail" translatable="false">Quick start · Balanced · Pre-buffer off</string>
+    <string name="stability_smooth_detail" translatable="false">Smooth · Stable · 2s pre-buffer</string>
+    <string name="stability_deep_detail" translatable="false">Extra buffer · Stable · 5s pre-buffer</string>
 </resources>
