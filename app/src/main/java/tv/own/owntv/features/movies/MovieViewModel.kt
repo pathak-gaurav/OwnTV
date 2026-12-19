@@ -311,24 +311,24 @@ class MovieViewModel(
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     /** TMDB details already resolved this session, by title id: shown without the focus debounce. */
-    private val resolvedMeta = java.util.concurrent.ConcurrentHashMap<Long, tv.own.owntv.core.database.entity.MetadataCacheEntity>()
+    private val resolvedMeta = android.util.LruCache<Long, tv.own.owntv.core.database.entity.MetadataCacheEntity>(96)
 
-    val selectedMovieMeta: StateFlow<MovieMeta?> = combine(_selectedMovie, _metaRefreshTick) { m, tick -> m to tick }
-        .distinctUntilChanged { a, b -> a.first?.id == b.first?.id && a.second == b.second }
+    val selectedMovieMeta: StateFlow<MovieMeta?> = combine(_selectedMovie, _metaRefreshTick, player.active) { m, tick, playing -> Triple(m, tick, playing) }
+        .distinctUntilChanged { a, b -> a.first?.id == b.first?.id && a.second == b.second && a.third == b.third }
         // 700 ms, not 350: sustained D-pad scrolling was firing a lookup per card it passed over, which
         // made browsing the single biggest source of metadata traffic. At 700 ms a scroll produces one
         // lookup when the user actually settles on something.
         // A title resolved once this session shows at once; only an unseen one waits the focus debounce
         // (FOCUS_DEBOUNCE_MS: scrolling past cards must cost nothing), then reads the DB cache or TMDB.
-        .transformLatest { (m, _) ->
+        .transformLatest { (m, _, playing) ->
             if (m == null) { emit(null); return@transformLatest }
-            resolvedMeta[m.id]?.let { emit(MovieMeta(m.id, it)); return@transformLatest }
+            resolvedMeta.get(m.id)?.let { emit(MovieMeta(m.id, it)); return@transformLatest }
+            if (playing) { emit(MovieMeta(m.id, null)); return@transformLatest }
             delay(tv.own.owntv.core.metadata.MetadataRepository.FOCUS_DEBOUNCE_MS)
             jellyfinProgress.refreshTitle(MediaType.MOVIE, m.id)
             val cache = runCatching { metadata.resolveMovie(m) }.getOrNull()
             if (cache != null) {
-                if (resolvedMeta.size > 500) resolvedMeta.clear()
-                resolvedMeta[m.id] = cache
+                resolvedMeta.put(m.id, cache)
             }
             emit(MovieMeta(m.id, cache))
         }
@@ -404,8 +404,10 @@ class MovieViewModel(
                     val found = runCatching { metadata.cachedMoviePosters(wanted) }.getOrDefault(emptyMap())
                     if (found.isEmpty()) return@collectLatest
                     // Bounded: a session spent browsing a 170k catalog would otherwise grow this forever.
-                    val base = if (_cachedPosters.value.size > 500) emptyMap() else _cachedPosters.value
-                    _cachedPosters.value = base + found
+                    val merged = LinkedHashMap(_cachedPosters.value)
+                    merged.putAll(found)
+                    while (merged.size > 500) merged.remove(merged.keys.first())
+                    _cachedPosters.value = merged
                 }
         }
     }
@@ -450,8 +452,14 @@ class MovieViewModel(
         .combine(custResolved.filterNotNull()) { args, cs -> args to cs }
         // Rebuild the pager when a folder gains/loses manual order: the fast-path plain
         // PagingSource doesn't observe content_order, so the switch must recreate it.
-        .combine(orderedContexts) { p, _ -> p }
-        .flatMapLatest { (args, cs) ->
+        .combine(orderedContexts) { pair, orders ->
+            val folder = pair.first.key as? LiveKey.Folder
+            val manual = folder?.let { folderContextKeys.value[it.id] }?.let { it in orders } == true
+            pair to manual
+        }
+        .distinctUntilChanged()
+        .flatMapLatest { (pair, _) ->
+            val (args, cs) = pair
             // Hidden items/categories are filtered on each fresh PagingData inside the pager chain —
             // a customization change re-creates the pager (same pattern as Live TV).
             Pager(PagingConfig(pageSize = 60, prefetchDistance = 30, initialLoadSize = 90, maxSize = 300)) {
@@ -582,7 +590,9 @@ class MovieViewModel(
                 customize.sealsCategory(pid, movie.categoryId)) return@launch
             val source = sourceDao.getById(movie.sourceId) ?: return@launch
             if (streamUrlResolver.needsResolve(source) || tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(movie.streamUrl)) return@launch
-            player.warmFilm(movie.streamUrl)
+            val reusable = source.userAgent.isNullOrBlank() && movie.manifestType == null &&
+                SourceOverrides.headersWithReferer(movie.httpHeaders, source).isNullOrBlank()
+            player.warmFilm(movie.streamUrl, if (reusable) source.maxConnections else 1)
         }
     }
 
@@ -710,6 +720,7 @@ class MovieViewModel(
     private var opening: kotlinx.coroutines.Job? = null
 
     fun play(movie: MovieEntity, startPositionMs: Long = 0, onInternal: () -> Unit = {}) {
+        val requestedAtMs = android.os.SystemClock.elapsedRealtime()
         warmMovie?.cancel()
         opening?.cancel()
         opening = viewModelScope.launch {
@@ -733,6 +744,7 @@ class MovieViewModel(
                     userAgent = source?.userAgent,
                     httpHeaders = SourceOverrides.headersWithReferer(movie.httpHeaders, source),
                     startPositionMs = startPositionMs, // the screen's Resume / Start over answer
+                    section = tv.own.owntv.core.settings.SettingsRepository.ExternalPlayerSection.MOVIES.name,
                 )
                 if (pid != null && settings.savesHistory(pid, MediaType.MOVIE)) {
                     runCatching {
@@ -761,7 +773,8 @@ class MovieViewModel(
                 manifestType = movie.manifestType,
                 // Engine pins key on this, not on playUrl (a Stalker playUrl is minted per play).
                 catalogMovie = true,
-                multipleConnections = (source?.maxConnections ?: 0) > 1,
+                connectionLimit = source?.maxConnections ?: 1,
+                requestedAtMs = requestedAtMs,
                 contentKey = pinKey,
                 jellyfinSourceId = source?.id?.takeIf { jellyfin },
                 // A Stalker create_link URL dies before a long film ends; give the player a way to

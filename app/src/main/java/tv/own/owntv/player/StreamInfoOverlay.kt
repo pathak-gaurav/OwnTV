@@ -48,10 +48,10 @@ fun StreamInfoOverlay(player: PlaybackEngine, modifier: Modifier = Modifier) {
 
     Column(
         modifier = modifier
-            .widthIn(min = 300.dp, max = 460.dp)
+            .widthIn(min = 300.dp, max = 520.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(hudShade(0.78f))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Text(
             stringResource(R.string.player_stream_info),
@@ -61,10 +61,10 @@ fun StreamInfoOverlay(player: PlaybackEngine, modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.width(2.dp))
         rows.forEach { row ->
-            Row(modifier = Modifier.fillMaxWidth().padding(top = 5.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
                 Text(
                     stringResource(row.label.titleRes),
-                    style = tv.own.owntv.ui.theme.stageText(22, 400),
+                    style = tv.own.owntv.ui.theme.stageText(17, 400),
                     color = tv.own.owntv.ui.theme.StageColors.Muted,
                     modifier = Modifier.weight(0.38f),
                     maxLines = 2,
@@ -72,7 +72,7 @@ fun StreamInfoOverlay(player: PlaybackEngine, modifier: Modifier = Modifier) {
                 )
                 Text(
                     row.value.displayText(res),
-                    style = tv.own.owntv.ui.theme.stageText(22, 400),
+                    style = tv.own.owntv.ui.theme.stageText(17, 400),
                     color = hudInk,
                     fontFamily = FontFamily.Monospace,
                     modifier = Modifier.weight(0.62f),

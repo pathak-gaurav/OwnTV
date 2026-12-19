@@ -198,6 +198,7 @@ fun PlayerHud(
     vodOnExo: Boolean? = null,
     onToggleVodEngine: (() -> Unit)? = null,
     onExternalPlayer: (() -> Unit)? = null,
+    onNativePlayer: (() -> Unit)? = null,
     // Movie/episode only: open the OpenSubtitles search from the Subtitles dialog.
     // Null for Live TV and when there's no current-item context, which hides the ADD SUBTITLES row.
     onSearchSubtitles: (() -> Unit)? = null,
@@ -802,7 +803,7 @@ fun PlayerHud(
                     onOtherChannels = onOtherChannels, otherChannelsCount = otherChannelsCount,
                     hasSources = sources != null,
                     compatMode = compatMode, onToggleCompatMode = toggleCompat,
-                    vodOnExo = vodOnExo, onToggleVodEngine = toggleVod, onExternalPlayer = onExternalPlayer,
+                    vodOnExo = vodOnExo, onToggleVodEngine = toggleVod, onExternalPlayer = onExternalPlayer, onNativePlayer = onNativePlayer,
                     onInfo = { showInfo = !showInfo }, infoOn = showInfo,
                     onReport = {
                         val meta = player.currentMeta.value
@@ -953,6 +954,9 @@ fun PlayerHud(
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         tv.own.owntv.ui.stage.StageButton(stringResource(R.string.common_retry), onClick = { player.retry() }, modifier = Modifier.focusRequester(retryFocus), icon = OwnTVIcon.PLAY, tinted = true)
+                        if (onNativePlayer != null) {
+                            tv.own.owntv.ui.stage.StageButton(stringResource(R.string.film_native_player), onClick = onNativePlayer, icon = OwnTVIcon.PLAY)
+                        }
                         if (onExternalPlayer != null) {
                             tv.own.owntv.ui.stage.StageButton(stringResource(R.string.content_play_external_short), onClick = onExternalPlayer, icon = OwnTVIcon.EXTERNAL)
                         }

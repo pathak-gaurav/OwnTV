@@ -201,7 +201,7 @@ fun OwnTVShell(
             @Suppress("DEPRECATION")
             fun number(key: String) = (extras.get(key) as? Number)?.toLong()
             val position = number("position") ?: number("extra_position")
-            val duration = number("duration") ?: number("extra_duration") ?: externalDuration
+            val duration = number("duration")?.takeIf { it > 0 } ?: number("extra_duration")?.takeIf { it > 0 } ?: externalDuration
             if (position != null) writer(position, duration)
         }
     }
@@ -1992,6 +1992,16 @@ fun OwnTVShell(
                     // VOD engine toggle (movies/series only — live and catch-up channels keep their own
                     // engine handling above): flip the current item between mpv and ExoPlayer.
                     vodOnExo = if (!isLiveStream && !isTunedLive) vodExoActive else null,
+                    onNativePlayer = if (!isLiveStream && !isTunedLive && player.canOpenNative) {
+                        {
+                            val writer = movieVm.externalProgressWriter() ?: seriesVm.externalProgressWriter()
+                            externalDuration = player.duration.value
+                            if (player.openNative(externalLauncher) { videoResult.launch(it) }) {
+                                progressWriter = writer
+                                exitPlayer()
+                            }
+                        }
+                    } else null,
                     onExternalPlayer = if (!isLiveStream && !isTunedLive && player.canOpenExternally) {
                         {
                             val writer = movieVm.externalProgressWriter() ?: seriesVm.externalProgressWriter()

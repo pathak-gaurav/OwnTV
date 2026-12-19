@@ -154,6 +154,7 @@ internal val VIDEO_QUICK_ROWS: List<VideoQuickRef> = listOf(
     VideoQuickRef("vp_vod_engine_sources", SECTION_PLAYER, OwnTVIcon.PLAY, R.string.settings_vod_engine_per_playlist, R.string.settings_vod_engine_per_playlist_description),
     VideoQuickRef("vp_reset_pins", SECTION_PLAYER, OwnTVIcon.PLAY, R.string.settings_reset_player_choices, R.string.settings_reset_player_choices_description),
     VideoQuickRef("vp_parallel", SECTION_PLAYER, OwnTVIcon.PLAY, R.string.film_parallel, R.string.film_parallel_description),
+    VideoQuickRef("vp_film_disk_cache", SECTION_PLAYER, OwnTVIcon.PLAY, R.string.film_disk_cache, R.string.film_disk_cache_description),
     VideoQuickRef("vp_external", SECTION_PLAYER, OwnTVIcon.PLAY, R.string.settings_external_player, R.string.settings_external_player_row_description),
     VideoQuickRef("vp_hw", SECTION_PICTURE, OwnTVIcon.VIDEO, R.string.settings_hardware_decoding, R.string.settings_hardware_decoding_description),
     VideoQuickRef("vp_sw_above_1080p", SECTION_PICTURE, OwnTVIcon.VIDEO, R.string.settings_software_decode_above_1080p, R.string.settings_software_decode_above_1080p_description),
@@ -247,6 +248,12 @@ internal fun videoQuickBinding(key: String, vm: SettingsViewModel): VideoQuickBi
         "vp_parallel" -> {
             val on by vm.parallelFilms.collectAsStateWithLifecycle()
             toggle(onOff(on), on) { vm.setParallelFilms(!on) }
+        }
+        "vp_film_disk_cache" -> {
+            val mb by vm.filmDiskCacheMb.collectAsStateWithLifecycle()
+            toggle(if (mb == 0) stringResource(R.string.common_off) else stringResource(R.string.film_disk_cache_size, mb), mb > 0) {
+                vm.cycleFilmDiskCacheMb()
+            }
         }
         "vp_hw" -> {
             val on by vm.hwDecoding.collectAsStateWithLifecycle()
@@ -851,6 +858,15 @@ internal fun VideoPlayerGroupRows(
             desc = stringResource(R.string.film_parallel_description),
             value = SettingValue.Switch(parallel),
             onClick = { vm.setParallelFilms(!parallel) },
+        )
+        val diskCacheMb by vm.filmDiskCacheMb.collectAsStateWithLifecycle()
+        KeyedSettingRow(
+            quickKey = "vp_film_disk_cache",
+            icon = OwnTVIcon.PLAY,
+            title = stringResource(R.string.film_disk_cache),
+            desc = stringResource(R.string.film_disk_cache_description),
+            value = SettingValue.Choice(if (diskCacheMb == 0) stringResource(R.string.common_off) else stringResource(R.string.film_disk_cache_size, diskCacheMb)),
+            onClick = { vm.cycleFilmDiskCacheMb() },
         )
         KeyedSettingRow(
             quickKey = "vp_external",
@@ -2224,7 +2240,7 @@ private fun ExternalPlayerDialog(
         val (section, state) = sections[selected]
         val saved = launcher.preferred(section.name)
         val options = listOf("internal" to internal, "system" to system) + apps +
-            if (selected == 0) emptyList() else apps.map { (pkg, label) ->
+            if (selected == 0) emptyList() else (apps + ("native" to stringResource(R.string.film_native_player))).map { (pkg, label) ->
                 "fallback:$pkg" to stringResource(R.string.film_player_recovery, label)
             }
         val trust = stringResource(R.string.film_player_trust)

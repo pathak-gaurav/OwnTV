@@ -488,6 +488,12 @@ class SettingsViewModel(
     /** Forget every per-item engine pin, so everything follows the "Movies & Series player" setting
      *  again. Also the escape hatch for pins older builds wrote automatically after a decode failure —
      *  those are stored identically to the user's own, so they can only be cleared wholesale. */
+    val filmDiskCacheMb get() = player.filmDiskCacheMb
+    fun cycleFilmDiskCacheMb() {
+        val choices = player.filmDiskCacheChoicesMb
+        val next = (choices.indexOf(filmDiskCacheMb.value) + 1) % choices.size
+        player.setFilmDiskCacheMb(choices[next])
+    }
     val parallelFilms get() = player.parallelFilms
     fun setParallelFilms(enabled: Boolean) = player.setParallelFilms(enabled)
     fun clearVodEnginePins() {

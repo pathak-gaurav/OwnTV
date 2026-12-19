@@ -311,21 +311,21 @@ class SeriesViewModel(
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     /** TMDB details already resolved this session, by title id: shown without the focus debounce. */
-    private val resolvedMeta = java.util.concurrent.ConcurrentHashMap<Long, tv.own.owntv.core.database.entity.MetadataCacheEntity>()
+    private val resolvedMeta = android.util.LruCache<Long, tv.own.owntv.core.database.entity.MetadataCacheEntity>(96)
 
-    val selectedSeriesMeta: StateFlow<SeriesMeta?> = combine(_selectedSeries, _seriesMetaTick) { s, tick -> s to tick }
-        .distinctUntilChanged { a, b -> a.first?.id == b.first?.id && a.second == b.second }
+    val selectedSeriesMeta: StateFlow<SeriesMeta?> = combine(_selectedSeries, _seriesMetaTick, player.active) { s, tick, playing -> Triple(s, tick, playing) }
+        .distinctUntilChanged { a, b -> a.first?.id == b.first?.id && a.second == b.second && a.third == b.third }
         // See MetadataRepository.FOCUS_DEBOUNCE_MS — 700 ms so scrolling past cards costs nothing.
         // A title resolved once this session shows at once; only an unseen one waits the focus debounce
         // (FOCUS_DEBOUNCE_MS: scrolling past cards must cost nothing), then reads the DB cache or TMDB.
-        .transformLatest { (s, _) ->
+        .transformLatest { (s, _, playing) ->
             if (s == null) { emit(null); return@transformLatest }
-            resolvedMeta[s.id]?.let { emit(SeriesMeta(s.id, it)); return@transformLatest }
+            resolvedMeta.get(s.id)?.let { emit(SeriesMeta(s.id, it)); return@transformLatest }
+            if (playing) { emit(SeriesMeta(s.id, null)); return@transformLatest }
             delay(tv.own.owntv.core.metadata.MetadataRepository.FOCUS_DEBOUNCE_MS)
             val cache = runCatching { metadata.resolveSeries(s) }.getOrNull()
             if (cache != null) {
-                if (resolvedMeta.size > 500) resolvedMeta.clear()
-                resolvedMeta[s.id] = cache
+                resolvedMeta.put(s.id, cache)
             }
             emit(SeriesMeta(s.id, cache))
         }
@@ -422,8 +422,10 @@ class SeriesViewModel(
                     val found = runCatching { metadata.cachedSeriesPosters(wanted) }.getOrDefault(emptyMap())
                     if (found.isEmpty()) return@collectLatest
                     // Bounded: a long browse of a huge catalog would otherwise grow this forever.
-                    val base = if (_cachedPosters.value.size > 500) emptyMap() else _cachedPosters.value
-                    _cachedPosters.value = base + found
+                    val merged = LinkedHashMap(_cachedPosters.value)
+                    merged.putAll(found)
+                    while (merged.size > 500) merged.remove(merged.keys.first())
+                    _cachedPosters.value = merged
                 }
         }
         // In-season advance (auto-next / HUD prev-next) happens inside the player — re-point the
@@ -563,8 +565,14 @@ class SeriesViewModel(
         .combine(custResolved.filterNotNull()) { args, cs -> args to cs }
         // Rebuild the pager when a folder gains/loses manual order: the fast-path plain
         // PagingSource doesn't observe content_order, so the switch must recreate it.
-        .combine(orderedContexts) { p, _ -> p }
-        .flatMapLatest { (args, cs) ->
+        .combine(orderedContexts) { pair, orders ->
+            val folder = pair.first.key as? LiveKey.Folder
+            val manual = folder?.let { folderContextKeys.value[it.id] }?.let { it in orders } == true
+            pair to manual
+        }
+        .distinctUntilChanged()
+        .flatMapLatest { (pair, _) ->
+            val (args, cs) = pair
             // Hidden items/categories are filtered on each fresh PagingData inside the pager chain —
             // a customization change re-creates the pager (same pattern as Live TV).
             Pager(PagingConfig(pageSize = 60, prefetchDistance = 30, initialLoadSize = 90, maxSize = 300)) {
@@ -830,7 +838,25 @@ class SeriesViewModel(
     // --- Episode enrichment: the focused episode's TMDB still/plot/rating for the right detail pane ---
     private val _selectedEpisode = MutableStateFlow<EpisodeEntity?>(null)
     val selectedEpisode: StateFlow<EpisodeEntity?> = _selectedEpisode.asStateFlow()
-    fun onEpisodeFocused(ep: EpisodeEntity) { _selectedEpisode.value = ep }
+    private var warmEpisode: kotlinx.coroutines.Job? = null
+
+    fun onEpisodeFocused(ep: EpisodeEntity) {
+        _selectedEpisode.value = ep
+        warmEpisode?.cancel()
+        warmEpisode = viewModelScope.launch {
+            kotlinx.coroutines.delay(350)
+            val show = _openedSeries.value ?: return@launch
+            if (ep.drmConfig != null || player.hasActiveStream || settings.externalPlayerSeries.first()) return@launch
+            val pid = currentProfileId() ?: return@launch
+            if (!tv.own.owntv.core.content.AdultCategoryClassifier.allows(pid, show.categoryId, profileDao, categoryDao) ||
+                customize.sealsCategory(pid, show.categoryId)) return@launch
+            val source = sourceDao.getById(show.sourceId) ?: return@launch
+            if (streamUrlResolver.needsResolve(source) || tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(ep.streamUrl)) return@launch
+            val reusable = source.userAgent.isNullOrBlank() && ep.manifestType == null &&
+                tv.own.owntv.core.settings.SourceOverrides.headersWithReferer(ep.httpHeaders, source).isNullOrBlank()
+            player.warmFilm(ep.streamUrl, if (reusable) source.maxConnections else 1)
+        }
+    }
 
     /**
      * Manual "Refetch TMDB details": clear this episode's cache AND its show's match (so an
@@ -850,13 +876,13 @@ class SeriesViewModel(
     private val _episodeMetaTick = MutableStateFlow(0L)
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val selectedEpisodeMeta: StateFlow<EpisodeMeta?> = combine(_selectedEpisode, _episodeMetaTick) { ep, tick -> ep to tick }
-        .distinctUntilChanged { a, b -> a.first?.id == b.first?.id && a.second == b.second }
+    val selectedEpisodeMeta: StateFlow<EpisodeMeta?> = combine(_selectedEpisode, _episodeMetaTick, player.active) { ep, tick, playing -> Triple(ep, tick, playing) }
+        .distinctUntilChanged { a, b -> a.first?.id == b.first?.id && a.second == b.second && a.third == b.third }
         // See MetadataRepository.FOCUS_DEBOUNCE_MS — episode lists are the fastest thing to scroll.
         .debounce(tv.own.owntv.core.metadata.MetadataRepository.FOCUS_DEBOUNCE_MS)
-        .mapLatest { (ep, _) ->
+        .mapLatest { (ep, _, playing) ->
             val show = _openedSeries.value
-            if (ep == null || show == null) null
+            if (ep == null || show == null || playing) null
             else EpisodeMeta(ep.id, runCatching { metadata.resolveEpisode(show, ep) }.getOrNull())
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -1033,6 +1059,7 @@ class SeriesViewModel(
     }
 
     fun playEpisode(episode: EpisodeEntity, startPositionMs: Long = 0, onInternal: () -> Unit = {}) {
+        warmEpisode?.cancel()
         val show = _openedSeries.value ?: return
         val seasonEpisodes = episodes.value
             .filter { it.seasonNumber == episode.seasonNumber }
@@ -1046,6 +1073,8 @@ class SeriesViewModel(
         show: SeriesEntity, queue: List<EpisodeEntity>, episode: EpisodeEntity,
         startPositionMs: Long = 0, onInternal: () -> Unit = {},
     ) {
+        val requestedAtMs = android.os.SystemClock.elapsedRealtime()
+        warmEpisode?.cancel()
         val jellyfin = tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(episode.streamUrl)
         openingEpisode?.cancel()
         openingEpisode = viewModelScope.launch {
@@ -1068,6 +1097,7 @@ class SeriesViewModel(
                     userAgent = source?.userAgent,
                     httpHeaders = tv.own.owntv.core.settings.SourceOverrides.headersWithReferer(episode.httpHeaders, source),
                     startPositionMs = startPositionMs, // the screen's Resume / Start over answer
+                    section = tv.own.owntv.core.settings.SettingsRepository.ExternalPlayerSection.SERIES.name,
                 )
                 if (pid != null && settings.savesHistory(pid, MediaType.EPISODE)) {
                     runCatching {
@@ -1117,7 +1147,7 @@ class SeriesViewModel(
                         } else null,
                         httpHeaders = tv.own.owntv.core.settings.SourceOverrides.headersWithReferer(ep.httpHeaders, source),
                         catalogEpisode = true,
-                        multipleConnections = (source?.maxConnections ?: 0) > 1,
+                        connectionLimit = source?.maxConnections ?: 1,
                         drmConfig = ep.drmConfig,
                         manifestType = ep.manifestType,
                         jellyfinSourceId = source?.id?.takeIf { jellyfin },
@@ -1127,6 +1157,7 @@ class SeriesViewModel(
                 startPositionMs = startPositionMs,
                 userAgent = sourceUa,
                 vodEngineOverride = tv.own.owntv.core.settings.SourceOverrides.vodEngineOf(source),
+                requestedAtMs = requestedAtMs,
                 onPrepared = onInternal,
             )
             if (pid != null) {

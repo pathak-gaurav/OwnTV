@@ -373,7 +373,7 @@ internal fun BottomBar(
     liveProgrammes: List<LiveProgramme> = emptyList(),
     liveGaps: () -> List<LongRange> = { emptyList() },
     compatMode: Boolean?, onToggleCompatMode: (() -> Unit)?,
-    vodOnExo: Boolean?, onToggleVodEngine: (() -> Unit)?, onExternalPlayer: (() -> Unit)?,
+    vodOnExo: Boolean?, onToggleVodEngine: (() -> Unit)?, onExternalPlayer: (() -> Unit)?, onNativePlayer: (() -> Unit)? = null,
     onInfo: (() -> Unit)? = null, infoOn: Boolean = false, onReport: (() -> Unit)? = null,
     favorite: Boolean = false, onToggleFavorite: (() -> Unit)? = null,
     onPreviousChannel: (() -> Unit)? = null,
@@ -510,6 +510,9 @@ internal fun BottomBar(
                             // owns playback).
                             if (onToggleVodEngine != null) {
                                 EngineToggle(label = stringResource(if (vodOnExo == true) R.string.player_engine_exo else R.string.player_engine_mpv), active = vodOnExo == true, toolLabel = stringResource(R.string.player_tool_engine)) { onToggleVodEngine() }
+                            }
+                            if (onNativePlayer != null) {
+                                CtrlButton(OwnTVIcon.PLAY, label = stringResource(R.string.film_native_player)) { onNativePlayer() }
                             }
                             if (onExternalPlayer != null) {
                                 CtrlButton(OwnTVIcon.EXTERNAL, label = stringResource(R.string.content_play_external_short)) { onExternalPlayer() }

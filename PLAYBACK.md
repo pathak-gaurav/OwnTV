@@ -29,7 +29,7 @@ For an ordinary HTTP or HTTPS movie, open the bottom controls and move one step 
 
 Choose only a trusted app. The stream URL may contain account details. Video players can also receive request headers and the current position, which some players ignore. When launched from the playback controls, compatible apps can return their position and duration. Otherwise OwnTV keeps the point where you switched players. Protected content, Jellyfin sessions and catch-up archives stay in OwnTV.
 
-## Playback and storage in 1.0.8
+## Movie playback and storage
 
 ### Starting a movie
 
@@ -41,9 +41,9 @@ Opening the URL and decoding the first picture have separate deadlines. ExoPlaye
 
 In **Settings → Video player**, turn **Parallel movie loading** on or off. Reopen the movie after changing it. Turn it off if another TV shares the subscription or the extra connection makes the stream slower.
 
-The app prepares the server address while you browse. Video data starts loading only after you press Play. For a direct MP4, MKV or WebM from a playlist reporting at least two connections, both engines can use the same local range reader. It checks the first response for a precise byte range, file length and strong ETag before fetching ahead. Single-connection and unknown limits, custom headers, expiring portal links, Jellyfin, protected content and declared adaptive playlists use normal playback.
+The app prepares the server address while you browse. For eligible direct titles, a small prefix can load after focus settles. Unverified or single-session sources still start only on Play. For a direct MP4, MKV or WebM from a playlist reporting at least two connections, both engines can use the same local range reader. It checks the first response for a precise byte range, file length and strong ETag before fetching ahead. Single-connection and unknown limits, custom headers, expiring portal links, Jellyfin, protected content and declared adaptive playlists use normal playback.
 
-The reader forwards the requested data as it arrives and only caches complete blocks. When a host is known to allow one session, movie playback bypasses the reader. If a server ignores the first range and sends a complete supported movie, the reader can reuse that response. It can fetch up to two ranges at once, check the end of an MP4 for an index and estimate the position of a remote-control jump. The player's exact request takes priority. A changed file identity interrupts the read. An unsupported initial response falls back to the original stream. A failed parallel request reduces concurrency for that film. The in-memory cache holds up to 2 MiB on lower-memory TVs or 8 MiB on other devices, separate from decoder buffers and requests in flight. Memory pressure drops cached blocks. No movie cache is written to disk.
+The reader forwards the requested data as it arrives and only caches complete blocks. When a host is known to allow one session, movie playback bypasses the reader. If a server ignores the first range and sends a complete supported movie, the reader can reuse that response. It can fetch up to four ranges at once, subject to the device and playlist limit, check the end of an MP4 for an index and estimate the position of a remote-control jump. The player's exact request takes priority. A changed file identity interrupts the read. An unsupported initial response falls back to the original stream. A failed parallel request reduces concurrency for that film. The shared in-memory range cache holds up to 16 MiB on lower-memory TVs, 96 MiB on mid-tier devices and 256 MiB on memory-rich devices, further limited by the Java heap. The optional bounded disk cache stores completed blocks. Memory pressure drops cached blocks.
 
 ### Recovery and player choice
 
@@ -68,6 +68,29 @@ Start with **Fast start + deep buffer**. Compare the same troublesome channel at
 * mpv checks for a frozen clock even on the first frame. It also waits for three seconds of media after a film underrun on Auto.
 
 Longer refills can lengthen an individual pause. If short pauses continue, try **Stable** live latency and a **5 second** pre-buffer. A sustained bandwidth shortfall or provider outage can still interrupt playback.
+
+## Playback performance validation
+
+The **Android Native Player** button opens the private platform MediaPlayer screen for eligible remote movies and episodes. It also supports resume position and basic audio and subtitle selection. Its available HDR, tracks and formats depend on the platform. Prefer it manually or as the optional playback-error recovery player. It does not share ExoPlayer's adaptive quality selection.
+
+Parallel loading now uses the provider's reported connection allowance, capped at four on memory-rich devices and two on low-memory TVs. It increases the number of requests only while measured batch throughput benefits and reduces concurrency on refusal. The **Temporary movie cache** setting cycles Off, 256 MiB, 512 MiB, 1 GiB, 2 GiB and 4 GiB. The default is 2 GiB. Auto film buffering now targets 60, 120 or 240 seconds across device tiers, with maximum MPV forward RAM of 128 MiB, 512 MiB or 1 GiB when available memory permits. ExoPlayer uses a quarter of the Java heap, or up to a third on non-low-memory devices with a heap of at least 512 MiB. Startup still uses its short buffer target. The disk cache is evicted and removed when playback ends, and avoids writes on low-storage devices. A small validated file prefix and optional MP4 index can be reused when the focused title is played.
+
+Use the player's **Stream info** overlay for startup, buffering, download speed, active connections, cache bytes, track information and seek recovery. The startup measurements are first rendered video frame for ExoPlayer and the platform player, and first advancing playback position for mpv. Seek recovery is measured when playback reaches the requested area again. Live ExoPlayer measures the first rendered picture after a tune.
+
+Use the same URLs, TV, display mode and player preferences when comparing versions. Collect at least five cold and warm trials at 1080p and 4K and record median and slowest startup, seek recovery, stalls, dropped frames and hardware decoder. Compare with the platform player and installed external player. Verify a single-connection source, a parallel-capable source, MP4 with an index at the end, MKV, adaptive HLS and Dolby Vision with supported audio. Ensure manual refresh remains available and automatic metadata requests yield between network calls while viewing.
+
+Engineering targets for compatible content:
+
+| Operation | Target |
+| --- | --- |
+| Movie startup after pressing Play | < 1000 ms |
+| Preloaded movie startup | < 500 ms |
+| Seek recovery | < 1000 ms |
+| Live channel switching | < 1000 ms |
+| Preloaded next episode | < 500 ms |
+| 4K | Sustained hardware decoding without recurring stalls |
+
+These are acceptance targets for on-device measurement. They are not established benchmark results.
 
 ## Build from source
 

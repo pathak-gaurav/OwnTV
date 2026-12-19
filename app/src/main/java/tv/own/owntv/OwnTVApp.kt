@@ -191,7 +191,7 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
      * pipeline, not to channel-logo bitmaps: 15% of the heap up to 64 MB, and 10% on low-RAM devices.
      */
     override fun newImageLoader(context: PlatformContext): ImageLoader {
-        val lowRam = context.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == true
+        val lowRam = tv.own.owntv.core.player.PlayerBudget.of(context).lowSpec
         // The shared client deliberately disables connection retries so catalog/EPG sync owns its retry
         // policy. That setting is harmful for CDN images, though: hosts such as image.tmdb.org publish
         // both IPv6 and IPv4, and some Android TV boxes resolve IPv6 first even when their IPv6 route is
@@ -203,8 +203,13 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         // h2, and a poster grid opens dozens of requests to that one host at once. Over HTTP/1.1 those
         // queue behind OkHttp's per-host connection limit; over h2 they multiplex on a single connection.
         // Restore protocol negotiation for images only — the panel-facing client keeps its 1.1 pin.
+        val imageDispatcher = okhttp3.Dispatcher().apply {
+            maxRequests = if (lowRam) 4 else 8
+            maxRequestsPerHost = if (lowRam) 3 else 6
+        }
         val imageHttpClient = GlobalContext.get().get<OkHttpClient>()
             .newBuilder()
+            .dispatcher(imageDispatcher)
             .retryOnConnectionFailure(true)
             .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
             .build()
@@ -252,7 +257,8 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         // TRIM_MEMORY_RUNNING_LOW is deprecated on API 34+ but still the only signal on TV devices
         // running older Android, so keep honouring it.
         @Suppress("DEPRECATION")
-        if (level >= TRIM_MEMORY_RUNNING_LOW) {
+        if (level == TRIM_MEMORY_RUNNING_LOW || level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE) {
             runCatching { SingletonImageLoader.get(this).memoryCache?.clear() }
         }
         // The engines judge the level themselves: UI_HIDDEN (every Home press) is not pressure for them,

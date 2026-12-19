@@ -1022,6 +1022,7 @@ fun MoviesScreen(
     // When the TMDB Details window closes, return focus to the movie it was opened from (the window
     // trapped focus, so without this it would fall to the sidebar).
     LaunchedEffect(detailsMovie) {
+        detailsMovie?.let(vm::onMovieFocused)
         if (detailsMovie == null && contextMovieId != null) {
             withFrameNanos { }
             runCatching { contextFocus.requestFocus() }

@@ -114,6 +114,12 @@
                 tools:node="remove" />
         </provider>
 
+        <activity
+            android:name="tv.own.owntv.player.NativePlayerActivity"
+            android:exported="false"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|colorMode"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
+
         <!-- One launcher activity per icon colour (core's AppIcon); AppIconSwitcher keeps exactly one
              enabled. MainActivity is the default (Eggshell) and keeps its name, so an icon placed before this change still
              opens the app. Each carries its own icon, banner and launch-screen theme, and ALL intent
