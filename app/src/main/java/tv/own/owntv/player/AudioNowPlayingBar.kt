@@ -112,6 +112,7 @@ import tv.own.owntv.ui.theme.animationsOn
 @Composable
 fun AudioNowPlayingBar(
     player: PlaybackEngine,
+    mediaPlayer: OwnTVPlayer?,
     isLive: Boolean,
     canPrev: Boolean,
     canNext: Boolean,
@@ -137,12 +138,12 @@ fun AudioNowPlayingBar(
     val localAudio = audioFile != null || track != null
     val http = koinInject<okhttp3.OkHttpClient>()
     val onlineCovers by koinInject<SettingsRepository>().onlineCovers.collectAsStateWithLifecycle(null)
-    val details by produceState<AudioTags?>(null, audioFile, track) {
-        value = (player as? OwnTVPlayer)?.audioTags(meta)
+    val details by produceState<AudioTags?>(null, mediaPlayer, audioFile, track) {
+        value = mediaPlayer?.audioTags(meta)
     }
-    val artwork by produceState<Bitmap?>(null, audioFile, track, details, onlineCovers) {
+    val artwork by produceState<Bitmap?>(null, mediaPlayer, audioFile, track, details, onlineCovers) {
         value = null
-        value = (player as? OwnTVPlayer)?.audioArtwork(meta, details, onlineCovers == true, http)
+        value = mediaPlayer?.audioArtwork(meta, details, onlineCovers == true, http)
     }
     val palette = LocalStagePalette.current
     val muted = volume <= 0
