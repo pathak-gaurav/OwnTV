@@ -1115,7 +1115,6 @@ class SeriesViewModel(
                             { streamUrlResolver.resolve(source, ep.streamUrl, vod = true, episode = ep.episodeNumber) }
                         } else null,
                         httpHeaders = tv.own.owntv.core.settings.SourceOverrides.headersWithReferer(ep.httpHeaders, source),
-                        canPrepareRange = (source?.maxConnections ?: 0) > 1 && !jellyfin && sourceUa.isNullOrBlank(),
                         drmConfig = ep.drmConfig,
                         manifestType = ep.manifestType,
                         jellyfinSourceId = source?.id?.takeIf { jellyfin },

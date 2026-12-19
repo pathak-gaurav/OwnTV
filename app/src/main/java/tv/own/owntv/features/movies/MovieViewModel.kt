@@ -582,9 +582,7 @@ class MovieViewModel(
                 customize.sealsCategory(pid, movie.categoryId)) return@launch
             val source = sourceDao.getById(movie.sourceId) ?: return@launch
             if (streamUrlResolver.needsResolve(source) || tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(movie.streamUrl)) return@launch
-            val plain = SourceOverrides.headersWithReferer(movie.httpHeaders, source).isNullOrBlank() && source.userAgent.isNullOrBlank()
-            player.warmFilm(movie.streamUrl, plain && source.maxConnections > 1,
-                SourceOverrides.vodEngineOf(source)?.let { !it.startsOnMpv })
+            player.warmFilm(movie.streamUrl)
         }
     }
 
