@@ -27,7 +27,13 @@ Hold Left or Right on the timeline to preview a jump. After the last press, the 
 
 For an ordinary HTTP or HTTPS movie, open the bottom controls and move one step right from the MPV or ExoPlayer switch to **Play in external player**. The same action appears beside **Retry** if playback fails. Android lists compatible apps. A TV browser may appear if it accepts web links and the TV supports alternate intents.
 
-Choose only a trusted app. The stream URL may contain account details. Video players can also receive request headers and the current position, which some players ignore. OwnTV saves the point where you left its player and cannot read progress from another app. Protected content, Jellyfin sessions and catch-up archives stay in OwnTV.
+Choose only a trusted app. The stream URL may contain account details. Video players can also receive request headers and the current position, which some players ignore. When launched from the playback controls, compatible apps can return their position and duration. Otherwise OwnTV keeps the point where you switched players. Protected content, Jellyfin sessions and catch-up archives stay in OwnTV.
+
+## Playback and storage in 1.0.5
+
+Open Stream info during playback for startup and stall timings. ExoPlayer measures the first rendered frame. MPV uses the first positive playback clock reading, which is less precise. The player remembers successful engine choices for up to 64 titles during a session. Manual pins, playlist overrides and engine-only choices take priority.
+
+Timeline thumbnails use up to 30 frames sampled from scenes already watched. They are held in memory. ExoPlayer can reuse up to 2 MiB of small video ranges for plain progressive files. For sources with multiple connections, the app can prepare the first 64 KiB of an eligible movie or upcoming episode. Protected video is excluded. The artwork disk cache is capped at 48 MiB. Playlist databases, recordings and offline downloads use additional space.
 
 ## What to test
 
@@ -50,4 +56,4 @@ cd OwnTV_Core
 ./gradlew :player-core:testDebugUnitTest
 ```
 
-On Windows use `gradlew.bat`. The standard APK targets ARM and ARM64. The submodule pins the player revision. Leave `owntv.corePath` unset unless testing another checkout.
+On Windows use `gradlew.bat`. The standard APK targets ARM and ARM64. For compact packages run `python tools/compact_apks.py <unsigned-apk> <output-dir> <zipalign>` before signing each APK with the release key. The submodule pins the player revision. Leave `owntv.corePath` unset unless testing another checkout.

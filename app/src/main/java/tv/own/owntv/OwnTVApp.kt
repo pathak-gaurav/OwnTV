@@ -35,10 +35,10 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
 
     companion object {
         /** Upper bound for the image disk cache — the value it was once fixed at. */
-        private const val MAX_IMAGE_CACHE_BYTES = 250L * 1024 * 1024
+        private const val MAX_IMAGE_CACHE_BYTES = 48L * 1024 * 1024
 
         /** Lower bound: below this the cache thrashes and stops saving any downloads. */
-        private const val MIN_IMAGE_CACHE_BYTES = 32L * 1024 * 1024
+        private const val MIN_IMAGE_CACHE_BYTES = 8L * 1024 * 1024
 
         /** Sports' Auto rebuild waits this long after launch, so it never competes with the first screen. */
         private const val SPORTS_START_DELAY_MS = 15_000L
@@ -231,8 +231,8 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
     }
 
     /**
-     * Size the poster/logo disk cache against the storage the box actually has: 5% of free
-     * space, capped at the previous fixed 250 MB and floored at 32 MB (below that the cache stops
+     * Size the poster/logo disk cache against the storage the box actually has: 2% of free
+     * space, capped at 48 MiB and floored at 8 MiB (below that the cache stops
      * being worth having). A 220k-item catalog *will* reach whatever cap it is given, so on a nearly
      * full 8 GB box the fixed number was competing with downloads and app updates for the last
      * gigabyte. One `statfs` call at Application construction, never re-evaluated at runtime — the
@@ -240,7 +240,7 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
      */
     private fun imageDiskCacheBytes(): Long {
         val free = runCatching { cacheDir.usableSpace }.getOrDefault(0L).coerceAtLeast(0L)
-        return minOf(MAX_IMAGE_CACHE_BYTES, (free * 0.05).toLong()).coerceAtLeast(MIN_IMAGE_CACHE_BYTES)
+        return minOf(MAX_IMAGE_CACHE_BYTES, (free * 0.02).toLong()).coerceAtLeast(MIN_IMAGE_CACHE_BYTES)
     }
 
     /**

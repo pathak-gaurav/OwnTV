@@ -29,6 +29,13 @@ class FrameRateChooseModeTest {
     ) = FrameRateController.chooseMode(modes, current, base.width, base.height, seamlessRates, seamlessOnly, fps, video)
 
     @Test
+    fun `a 120Hz panel can match both 24 and 30 fps without reducing the resolution`() {
+        val high = ModeSpec(7, 3840, 2160, 120f)
+        assertEquals(high, choose(24f, modes = listOf(high))?.mode)
+        assertEquals(high, choose(30f, modes = listOf(high))?.mode)
+    }
+
+    @Test
     fun `without resolution matching the resolution never changes`() {
         assertEquals(uhd24, choose(24f)?.mode)
         assertEquals(uhd50, choose(25f)?.mode)

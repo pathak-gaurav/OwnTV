@@ -484,6 +484,18 @@ class SeriesViewModel(
     fun playingCategoryId(): Long? =
         _playingSeries.value?.categoryId?.takeIf { playingEpisodeRef?.let { !player.isLiveContent && playerIsOn(it) } == true }
 
+    fun externalProgressWriter(): ((Long, Long) -> Unit)? {
+        val ref = playingEpisodeRef?.takeIf { playerIsOn(it) } ?: return null
+        return { position, duration ->
+            viewModelScope.launch {
+                if (currentProfileId() == ref.profileId && duration > 0 && position in 1..duration) {
+                    progressDao.save(PlaybackProgressEntity(profileId = ref.profileId, mediaType = MediaType.EPISODE,
+                        itemId = ref.episode.id, positionMs = position, durationMs = duration))
+                }
+            }
+        }
+    }
+
     /** Saves the position of the episode the player is actually on — including one the player itself
      *  switched to via prev/next or auto-advance, which re-pins the ref in [init]. */
     fun saveEpisodeProgressNow() {
@@ -960,9 +972,7 @@ class SeriesViewModel(
         seriesRepository.loadEpisodes(show)
         val queue = seriesDao.episodesBySeries(show.id).first().sortedWith(tv.own.owntv.core.content.EpisodeOrder.episodes)
         if (queue.isEmpty()) return false
-        playEpisodeQueue(show, queue, episode, startPositionMs)
-        if (!settings.externalPlayerSeries.first() || episode.drmConfig != null ||
-            tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(episode.streamUrl)) onInternal()
+        playEpisodeQueue(show, queue, episode, startPositionMs, onInternal)
         return true
     }
 
@@ -978,12 +988,6 @@ class SeriesViewModel(
     suspend fun savedPositionMs(episode: EpisodeEntity): Long =
         currentProfileId()?.let { progressDao.get(it, MediaType.EPISODE, episode.id)?.positionMs ?: 0 } ?: 0
 
-    /** Global "External player" toggle — screens must NOT open the fullscreen in-app player when on
-     *  (mounting it spins up an mpv instance even though playback branched to the external app). */
-    val externalPlayerOn: StateFlow<Boolean> = settings.externalPlayerSeries
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-    /** Long-press "Play with external player" — always external, regardless of the global toggle. */
     /** Stalker episodes resolve to a real URL at play time (create_link, series=<ep>); anything else
      *  returns streamUrl as-is. Null = resolve failed — the caller should not start playback. */
     private suspend fun resolvedEpisodeUrlOrNull(episode: EpisodeEntity): String? {
@@ -1027,20 +1031,23 @@ class SeriesViewModel(
         }
     }
 
-    fun playEpisode(episode: EpisodeEntity, startPositionMs: Long = 0) {
+    fun playEpisode(episode: EpisodeEntity, startPositionMs: Long = 0, onInternal: () -> Unit = {}) {
         val show = _openedSeries.value ?: return
         val seasonEpisodes = episodes.value
             .filter { it.seasonNumber == episode.seasonNumber }
             .sortedBy { it.episodeNumber }
-        playEpisodeQueue(show, seasonEpisodes, episode, startPositionMs)
+        playEpisodeQueue(show, seasonEpisodes, episode, startPositionMs, onInternal)
     }
 
-    fun playEpisodeQueue(show: SeriesEntity, queue: List<EpisodeEntity>, episode: EpisodeEntity, startPositionMs: Long = 0) {
+    private var openingEpisode: kotlinx.coroutines.Job? = null
+
+    fun playEpisodeQueue(
+        show: SeriesEntity, queue: List<EpisodeEntity>, episode: EpisodeEntity,
+        startPositionMs: Long = 0, onInternal: () -> Unit = {},
+    ) {
         val jellyfin = tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(episode.streamUrl)
-        _openedSeries.value = show
-        _playingSeries.value = show
-        _lastPlayedEpisodeId.value = episode.id
-        viewModelScope.launch {
+        openingEpisode?.cancel()
+        openingEpisode = viewModelScope.launch {
             val pid = currentProfileId()
             if (pid != null && (!tv.own.owntv.core.content.AdultCategoryClassifier.allows(pid, show.categoryId, profileDao, categoryDao) || customize.sealsCategory(pid, show.categoryId))) return@launch
             // External player (global toggle): launch only the selected episode (external players are
@@ -1071,7 +1078,8 @@ class SeriesViewModel(
                 }
                 return@launch
             }
-            val startIndex = queue.indexOfFirst { it.id == episode.id }.coerceAtLeast(0)
+            val startIndex = queue.indexOfFirst { it.id == episode.id }
+            if (startIndex < 0) return@launch
             Log.d(TAG, "playEpisodeQueue seriesId=${show.id} episodeId=${episode.id} profile=$pid queue=${queue.size} startIndex=$startIndex startPositionMs=$startPositionMs")
             val source = sourceDao.getById(show.sourceId)
             val sourceUa = source?.userAgent
@@ -1079,6 +1087,9 @@ class SeriesViewModel(
             // stored streamUrl is the season cmd (shared by the whole season), and the per-episode
             // create_link URL is short-lived, so next/prev/autoplay must each mint a fresh one.
             val needsResolve = streamUrlResolver.needsResolve(source)
+            _openedSeries.value = show
+            _playingSeries.value = show
+            _lastPlayedEpisodeId.value = episode.id
             playingEpisodeRef = pid?.let {
                 PlayingEpisodeRef(
                     episode, it, tv.own.owntv.core.player.enginePinKey(show.sourceId, "EPISODE", episode.remoteId),
@@ -1104,6 +1115,7 @@ class SeriesViewModel(
                             { streamUrlResolver.resolve(source, ep.streamUrl, vod = true, episode = ep.episodeNumber) }
                         } else null,
                         httpHeaders = tv.own.owntv.core.settings.SourceOverrides.headersWithReferer(ep.httpHeaders, source),
+                        canPrepareRange = (source?.maxConnections ?: 0) > 1 && !jellyfin && sourceUa.isNullOrBlank(),
                         drmConfig = ep.drmConfig,
                         manifestType = ep.manifestType,
                         jellyfinSourceId = source?.id?.takeIf { jellyfin },
@@ -1113,13 +1125,19 @@ class SeriesViewModel(
                 startPositionMs = startPositionMs,
                 userAgent = sourceUa,
                 vodEngineOverride = tv.own.owntv.core.settings.SourceOverrides.vodEngineOf(source),
+                onPrepared = onInternal,
             )
+            if (pid != null) {
+                playingQueue = PlayingQueue(show, queue, pid, null)
+                subtitleController.setEpisode(pid, show, episode, null)
+            }
+            val startedItem = playingEpisodeRef
             // The show's TMDB details, looked up after playback has started: its title art for the
             // player bar (keyed on the show, so it stays for the whole queue), and its TMDB id, which
             // gives the OpenSubtitles search its strongest episode match.
             val showDetails = runCatching { metadata.resolveSeries(show) }.getOrNull()
             player.setTitleLogo(showKey, tv.own.owntv.core.metadata.MetadataImages.logo(showDetails?.logoPath))
-            if (pid != null) {
+            if (pid != null && startedItem != null && playingEpisodeRef === startedItem && playerIsOn(startedItem)) {
                 val parentTmdbId = showDetails?.tmdbId?.toLong()
                 subtitleController.setEpisode(pid, show, episode, parentTmdbId)
                 // Remember the queue so player-driven advances re-point the context.

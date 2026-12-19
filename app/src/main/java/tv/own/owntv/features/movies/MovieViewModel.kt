@@ -569,7 +569,24 @@ class MovieViewModel(
         }
     }
     fun setSearchQuery(query: String) { _search.value = query }
-    fun onMovieFocused(movie: MovieEntity) { _selectedMovie.value = movie }
+    private var warmMovie: kotlinx.coroutines.Job? = null
+
+    fun onMovieFocused(movie: MovieEntity) {
+        _selectedMovie.value = movie
+        warmMovie?.cancel()
+        warmMovie = viewModelScope.launch {
+            kotlinx.coroutines.delay(350)
+            if (movie.drmConfig != null || player.hasActiveStream || settings.externalPlayerMovies.first()) return@launch
+            val pid = currentProfileId() ?: return@launch
+            if (!tv.own.owntv.core.content.AdultCategoryClassifier.allows(pid, movie.categoryId, profileDao, categoryDao) ||
+                customize.sealsCategory(pid, movie.categoryId)) return@launch
+            val source = sourceDao.getById(movie.sourceId) ?: return@launch
+            if (streamUrlResolver.needsResolve(source) || tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(movie.streamUrl)) return@launch
+            val plain = SourceOverrides.headersWithReferer(movie.httpHeaders, source).isNullOrBlank() && source.userAgent.isNullOrBlank()
+            player.warmFilm(movie.streamUrl, plain && source.maxConnections > 1,
+                SourceOverrides.vodEngineOf(source)?.let { !it.startsOnMpv })
+        }
+    }
 
     /** Search's "Go to movie": the titles scroll to [reveal] and focus it, then call [revealDone]. */
     private val _reveal = MutableStateFlow<tv.own.owntv.features.search.Reveal?>(null)
@@ -694,6 +711,7 @@ class MovieViewModel(
     private var opening: kotlinx.coroutines.Job? = null
 
     fun play(movie: MovieEntity, startPositionMs: Long = 0, onInternal: () -> Unit = {}) {
+        warmMovie?.cancel()
         opening?.cancel()
         opening = viewModelScope.launch {
             val pid = currentProfileId()
@@ -758,13 +776,14 @@ class MovieViewModel(
             )
             _playingMovie.value = movie
             playingRef = pid?.let { PlayingRef(movie, it, pinKey) }
-            opening = null
+            val startedItem = playingRef
+            if (pid != null) subtitleController.setMovie(pid, movie, null)
             onInternal()
             // The film's TMDB details, looked up after playback has started: its title art for the
             // player bar, and its tmdbId as a stronger match for the OpenSubtitles search.
             val details = runCatching { metadata.resolveMovie(movie) }.getOrNull()
             player.setTitleLogo(pinKey, tv.own.owntv.core.metadata.MetadataImages.logo(details?.logoPath))
-            if (pid != null) {
+            if (pid != null && startedItem != null && startedItem === playingRef && playerIsOn(startedItem)) {
                 subtitleController.setMovie(pid, movie, details?.tmdbId?.toLong())
             }
             if (pid != null && settings.savesHistory(pid, MediaType.MOVIE)) {
@@ -927,6 +946,18 @@ class MovieViewModel(
 
     /** The category of the film the player is on now, if it is one of ours. */
     fun playingCategoryId(): Long? = playingRef?.takeIf { !player.isLiveContent && playerIsOn(it) }?.movie?.categoryId
+
+    fun externalProgressWriter(): ((Long, Long) -> Unit)? {
+        val ref = playingRef?.takeIf { playerIsOn(it) } ?: return null
+        return { position, duration ->
+            viewModelScope.launch {
+                if (currentProfileId() == ref.profileId && duration > 0 && position in 1..duration) {
+                    progressDao.save(PlaybackProgressEntity(profileId = ref.profileId, mediaType = MediaType.MOVIE,
+                        itemId = ref.movie.id, positionMs = position, durationMs = duration))
+                }
+            }
+        }
+    }
 
     /** Persist the resume position if the player is still on the movie we started. */
     fun saveProgressNow() {

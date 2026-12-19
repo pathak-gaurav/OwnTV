@@ -189,6 +189,22 @@ fun OwnTVShell(
     var trendingSearchActive by remember { mutableStateOf(false) }
     val player = koinInject<OwnTVPlayer>()
     val externalLauncher = koinInject<tv.own.owntv.core.player.ExternalPlayerLauncher>()
+    var progressWriter by remember { mutableStateOf<((Long, Long) -> Unit)?>(null) }
+    var externalDuration by remember { mutableStateOf(0L) }
+    val videoResult = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val writer = progressWriter
+        progressWriter = null
+        val extras = result.data?.extras
+        if (writer != null && extras != null) {
+            @Suppress("DEPRECATION")
+            fun number(key: String) = (extras.get(key) as? Number)?.toLong()
+            val position = number("position") ?: number("extra_position")
+            val duration = number("duration") ?: number("extra_duration") ?: externalDuration
+            if (position != null) writer(position, duration)
+        }
+    }
     val channelVersions = koinInject<tv.own.owntv.core.live.ChannelVersions>()
     // Docked mini-player size (% of screen width) + position, configurable in Settings and from the
     // mini-player's own controls. Read straight from settings so both entry points stay in sync.
@@ -990,8 +1006,7 @@ fun OwnTVShell(
                 }
                 is LauncherLaunch.Episode -> {
                     onSelectSection(MainSection.SERIES)
-                    seriesVm.playEpisodeQueue(launch.show, launch.queue, launch.episode, launch.startPositionMs)
-                    openFullscreen(MainSection.SERIES)
+                    seriesVm.playEpisodeQueue(launch.show, launch.queue, launch.episode, launch.startPositionMs) { openFullscreen(MainSection.SERIES) }
                     onDeepLinkConsumed()
                 }
                 is LauncherLaunch.Live -> {
@@ -1966,7 +1981,14 @@ fun OwnTVShell(
                     // engine handling above): flip the current item between mpv and ExoPlayer.
                     vodOnExo = if (!isLiveStream && !isTunedLive) vodExoActive else null,
                     onExternalPlayer = if (!isLiveStream && !isTunedLive && player.canOpenExternally) {
-                        { if (player.openExternal(externalLauncher)) exitPlayer() }
+                        {
+                            val writer = movieVm.externalProgressWriter() ?: seriesVm.externalProgressWriter()
+                            externalDuration = player.duration.value
+                            if (player.openExternal(externalLauncher) { videoResult.launch(it) }) {
+                                progressWriter = writer
+                                exitPlayer()
+                            }
+                        }
                     } else null,
                     onToggleVodEngine = if (!isLiveStream && !isTunedLive) player::toggleVodEngine else null,
                     // ADD SUBTITLES entry: movies/episodes only, and only when the play path set an

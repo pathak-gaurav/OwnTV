@@ -1354,12 +1354,6 @@ private fun EpisodeView(
 
     // Resume flow: AUTO continues silently, ASK prompts (≥10s saved), NEVER starts from zero.
     val resumeMode by vm.resumeMode.collectAsStateWithLifecycle()
-    // Global external-player toggle: never mount the fullscreen in-app player (it spins up mpv)
-    // when playback is handed to an external app.
-    val externalPlayerOn by vm.externalPlayerOn.collectAsStateWithLifecycle()
-    val goFullscreen: (EpisodeEntity) -> Unit = {
-        if (!externalPlayerOn || tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(it.streamUrl)) onFullscreen()
-    }
     val scope = rememberCoroutineScope()
     // CH+- key paging for the episodes.
     val settingsVm: tv.own.owntv.features.settings.SettingsViewModel = koinViewModel()
@@ -1373,8 +1367,8 @@ private fun EpisodeView(
             val pos = vm.savedPositionMs(ep)
             when {
                 resumeMode == SettingsRepository.ResumeMode.ASK && pos >= 10_000 -> resumePrompt = ep to pos
-                resumeMode == SettingsRepository.ResumeMode.AUTO && pos > 0 -> { vm.playEpisode(ep, pos); goFullscreen(ep) }
-                else -> { vm.playEpisode(ep, 0); goFullscreen(ep) }
+                resumeMode == SettingsRepository.ResumeMode.AUTO && pos > 0 -> { vm.playEpisode(ep, pos, onFullscreen) }
+                else -> { vm.playEpisode(ep, 0, onFullscreen) }
             }
         }
     }
@@ -1729,8 +1723,7 @@ private fun EpisodeView(
         val actions = buildList {
             add(MenuAction("play_start", stringResource(R.string.content_play_from_start), OwnTVIcon.PLAY, group = VodGroupWatch) {
                 contextEpisode = null
-                vm.playEpisode(ep, 0)
-                goFullscreen(ep)
+                vm.playEpisode(ep, 0, onFullscreen)
             })
             if (!tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(ep.streamUrl)) add(MenuAction("play_external", stringResource(R.string.content_play_external_short), OwnTVIcon.EXTERNAL, group = VodGroupWatch) {
                 contextEpisode = null; vm.playEpisodeExternal(ep)
@@ -1915,8 +1908,8 @@ private fun EpisodeView(
     resumePrompt?.let { (ep, pos) ->
         ResumeDialog(
             positionMs = pos,
-            onResume = { resumePrompt = null; vm.playEpisode(ep, pos); goFullscreen(ep) },
-            onStartOver = { resumePrompt = null; vm.playEpisode(ep, 0); goFullscreen(ep) },
+            onResume = { resumePrompt = null; vm.playEpisode(ep, pos, onFullscreen) },
+            onStartOver = { resumePrompt = null; vm.playEpisode(ep, 0, onFullscreen) },
             onDismiss = { resumePrompt = null },
         )
     }

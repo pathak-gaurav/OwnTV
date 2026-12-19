@@ -61,7 +61,7 @@ object FrameRateController {
     private const val TAG = "FrameRate"
     /** Refresh rates within this many Hz of an exact multiple count as a match (panels report 59.94 etc). */
     private const val TOLERANCE_HZ = 0.35f
-    private const val MAX_MULTIPLE = 3
+    private const val MAX_MULTIPLE = 5
     /** Grace period before a release actually lands — see [reset]. */
     private const val RESET_DELAY_MS = 1_500L
 
@@ -478,7 +478,7 @@ private suspend fun awaitDisplayChange(activity: Activity, timeoutMs: Long) {
     withTimeoutOrNull(timeoutMs) {
         suspendCancellableCoroutine { cont ->
             val listener = object : DisplayManager.DisplayListener {
-                override fun onDisplayChanged(displayId: Int) { if (cont.isActive) cont.resume(Unit) }
+                override fun onDisplayChanged(displayId: Int) { if (displayId == activity.window.decorView.display?.displayId && cont.isActive) cont.resume(Unit) }
                 override fun onDisplayAdded(displayId: Int) = Unit
                 override fun onDisplayRemoved(displayId: Int) = Unit
             }
