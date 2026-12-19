@@ -1,6 +1,5 @@
 package tv.own.owntv.player
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
@@ -19,13 +18,15 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.VideoView
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import tv.own.owntv.R
 
 /**
  * The Android framework's VideoView uses MediaPlayer and the device's media stack.
  * Keep this screen private, with one player and a result carrying the resume point.
  */
-class NativePlayerActivity : Activity() {
+class NativePlayerActivity : ComponentActivity() {
     private lateinit var video: VideoView
     private lateinit var controls: LinearLayout
     private lateinit var status: TextView
@@ -84,6 +85,9 @@ class NativePlayerActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = finishPlayback()
+        })
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val url = intent.data
         if (url?.scheme?.lowercase() !in listOf("http", "https")) {
@@ -295,8 +299,6 @@ class NativePlayerActivity : Activity() {
         saveResult()
         finish()
     }
-
-    override fun onBackPressed() = finishPlayback()
 
     override fun onSaveInstanceState(outState: Bundle) {
         saveResult()
