@@ -29,7 +29,13 @@ For an ordinary HTTP or HTTPS movie, open the bottom controls and move one step 
 
 Choose only a trusted app. The stream URL may contain account details. Video players can also receive request headers and the current position, which some players ignore. When launched from the playback controls, compatible apps can return their position and duration. Otherwise OwnTV keeps the point where you switched players. Protected content, Jellyfin sessions and catch-up archives stay in OwnTV.
 
-## Playback and storage in 1.0.7
+## Playback and storage in 1.0.8
+
+### Starting a movie
+
+Hisense TVs use ExoPlayer first when there is no saved engine choice. Explicit settings, title pins and remembered working engines take priority. To switch an existing setup, open **Settings → Video player → Movies & Series player** and choose ExoPlayer first. To use the browser on every movie, choose it under **External player → Movies** if Android lists it.
+
+Opening the URL and decoding the first picture have separate deadlines. ExoPlayer waits for known video dimensions before attempting a software rescue on a film. A slow transfer alone no longer triggers that retry. An eligible MPV file-open failure or HTTP 400 can try a browser-style request once. Custom headers are preserved.
 
 ### Parallel movie loading
 
@@ -37,7 +43,7 @@ In **Settings → Video player**, turn **Parallel movie loading** on or off. Reo
 
 The app prepares the server address while you browse. Video data starts loading only after you press Play. For a direct MP4, MKV or WebM from a playlist reporting at least two connections, both engines can use the same local range reader. It checks the first response for a precise byte range, file length and strong ETag before fetching ahead. Single-connection and unknown limits, custom headers, expiring portal links, Jellyfin, protected content and declared adaptive playlists use normal playback.
 
-The reader can fetch up to two ranges at once, check the end of an MP4 for an index and estimate the position of a remote-control jump. The player's exact request takes priority. A changed file identity interrupts the read. An unsupported initial response falls back to the original stream. A failed parallel request reduces concurrency for that film. The in-memory cache holds up to 2 MiB on lower-memory TVs or 6 MiB on other devices, separate from decoder buffers and requests in flight. Memory pressure drops cached blocks. No movie cache is written to disk.
+The reader forwards the requested data as it arrives and only caches complete blocks. When a host is known to allow one session, movie playback bypasses the reader. If a server ignores the first range and sends a complete supported movie, the reader can reuse that response. It can fetch up to two ranges at once, check the end of an MP4 for an index and estimate the position of a remote-control jump. The player's exact request takes priority. A changed file identity interrupts the read. An unsupported initial response falls back to the original stream. A failed parallel request reduces concurrency for that film. The in-memory cache holds up to 2 MiB on lower-memory TVs or 8 MiB on other devices, separate from decoder buffers and requests in flight. Memory pressure drops cached blocks. No movie cache is written to disk.
 
 ### Recovery and player choice
 
@@ -57,7 +63,7 @@ Timeline thumbnails use up to 30 frames from recently watched scenes. The artwor
 
 Start with **Fast start + deep buffer**. Compare the same troublesome channel at the same quality for ten minutes in each player. Note the time to first picture, number of pauses, longest pause and whether playback recovers. Try a film separately.
 
-* After a live interruption, both engines target four seconds of playable media on Balanced. With pre-buffer off, ExoPlayer targets 350 ms of media to start live TV and 400 ms for films. Actual opening time also includes reading the file and starting the decoder. Shorter live buffers limit the wait, and explicit pre-buffer choices take precedence.
+* After a live interruption, both engines target four seconds of playable media on Balanced. With pre-buffer off, ExoPlayer targets 350 ms of media to start live TV and 200 ms for films. Actual opening time also includes reading the file and starting the decoder. Shorter live buffers limit the wait, and explicit pre-buffer choices take precedence.
 * ExoPlayer gives an incoming response one chance to refill. Further delays to a reconnect require the playable buffer to grow.
 * mpv checks for a frozen clock even on the first frame. It also waits for three seconds of media after a film underrun on Auto.
 
