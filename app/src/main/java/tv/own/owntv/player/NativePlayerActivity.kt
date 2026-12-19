@@ -100,6 +100,9 @@ class NativePlayerActivity : ComponentActivity() {
         video = VideoView(this).apply {
             isFocusable = true
             isFocusableInTouchMode = true
+            setOnKeyListener { _, keyCode, event ->
+                event.action == KeyEvent.ACTION_DOWN && handlePlayerKey(keyCode)
+            }
         }
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -270,25 +273,26 @@ class NativePlayerActivity : ComponentActivity() {
             .show()
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            when (event.keyCode) {
-                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { togglePlayback(); revealControls(); return true }
-                KeyEvent.KEYCODE_MEDIA_PLAY -> { if (prepared) video.start(); revealControls(); return true }
-                KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (prepared) video.pause(); revealControls(); return true }
-                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { seek((pendingSeek ?: position) + 15_000); return true }
-                KeyEvent.KEYCODE_MEDIA_REWIND -> { seek((pendingSeek ?: position) - 15_000); return true }
-            }
-            if (controls.visibility != View.VISIBLE && event.keyCode in listOf(
-                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
-                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_ENTER)) {
-                revealControls()
-                pauseButton.requestFocus()
-                return true
-            }
+    private fun handlePlayerKey(keyCode: Int): Boolean {
+        when (keyCode) {
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { togglePlayback(); revealControls(); return true }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> { if (prepared) video.start(); revealControls(); return true }
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (prepared) video.pause(); revealControls(); return true }
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { seek((pendingSeek ?: position) + 15_000); return true }
+            KeyEvent.KEYCODE_MEDIA_REWIND -> { seek((pendingSeek ?: position) - 15_000); return true }
         }
-        return super.dispatchKeyEvent(event)
+        if (controls.visibility != View.VISIBLE && keyCode in listOf(
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_ENTER)) {
+            revealControls()
+            pauseButton.requestFocus()
+            return true
+        }
+        return false
     }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        handlePlayerKey(keyCode) || super.onKeyDown(keyCode, event)
 
     private fun saveResult() {
         if (prepared && !failed && !completed && duration > 0) position = video.currentPosition.coerceIn(0, duration)
