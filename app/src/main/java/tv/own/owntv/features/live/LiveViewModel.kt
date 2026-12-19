@@ -1811,6 +1811,7 @@ class LiveViewModel(
                 channel.streamUrl
             }
             externalPlayerLauncher.launch(
+                section = tv.own.owntv.core.settings.SettingsRepository.ExternalPlayerSection.LIVE_TV.name,
                 url = url,
                 title = channel.name,
                 userAgent = source?.userAgent,

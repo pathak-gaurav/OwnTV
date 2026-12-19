@@ -6,6 +6,10 @@ One signed APK supports both 32-bit and 64-bit ARM TVs running Android 8 or late
 
 This independent fork of [OwnTV](https://github.com/ahXN00/OwnTV) installs beside the original app and checks only this fork for updates. Try **Live playback preset** in the live tuning settings. Choose **Fast start + deep buffer** for a quicker first picture, or **Extra buffer** if you prefer a longer initial wait.
 
+### Movie playback
+
+Open **Settings → Video player** for parallel loading on compatible playlists and preferred external players by section. Movies and episodes can also switch to a trusted app only after a playback error. See the [playback guide](PLAYBACK.md) for eligibility, memory limits and troubleshooting.
+
 ## Home shortcuts
 
 * Choose **Sync** beside Resume to update channels, movies and series while you browse. **Sync now** refreshes enabled categories for the selected playlist. In All playlists it refreshes the active profile’s playlists together. The menu shows the last successful sync, or the oldest one in a group.

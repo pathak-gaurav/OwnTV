@@ -153,6 +153,7 @@ internal val VIDEO_QUICK_ROWS: List<VideoQuickRef> = listOf(
     VideoQuickRef("vp_vod_engine", SECTION_PLAYER, OwnTVIcon.PLAY, R.string.settings_movies_series_player, R.string.settings_movies_player_description),
     VideoQuickRef("vp_vod_engine_sources", SECTION_PLAYER, OwnTVIcon.PLAY, R.string.settings_vod_engine_per_playlist, R.string.settings_vod_engine_per_playlist_description),
     VideoQuickRef("vp_reset_pins", SECTION_PLAYER, OwnTVIcon.PLAY, R.string.settings_reset_player_choices, R.string.settings_reset_player_choices_description),
+    VideoQuickRef("vp_parallel", SECTION_PLAYER, OwnTVIcon.PLAY, R.string.film_parallel, R.string.film_parallel_description),
     VideoQuickRef("vp_external", SECTION_PLAYER, OwnTVIcon.PLAY, R.string.settings_external_player, R.string.settings_external_player_row_description),
     VideoQuickRef("vp_hw", SECTION_PICTURE, OwnTVIcon.VIDEO, R.string.settings_hardware_decoding, R.string.settings_hardware_decoding_description),
     VideoQuickRef("vp_sw_above_1080p", SECTION_PICTURE, OwnTVIcon.VIDEO, R.string.settings_software_decode_above_1080p, R.string.settings_software_decode_above_1080p_description),
@@ -243,6 +244,10 @@ internal fun videoQuickBinding(key: String, vm: SettingsViewModel): VideoQuickBi
         else pluralStringResource(R.plurals.settings_reset_player_choices_count, count, count)
 
     return when (key) {
+        "vp_parallel" -> {
+            val on by vm.parallelFilms.collectAsStateWithLifecycle()
+            toggle(onOff(on), on) { vm.setParallelFilms(!on) }
+        }
         "vp_hw" -> {
             val on by vm.hwDecoding.collectAsStateWithLifecycle()
             toggle(onOff(on), on) { vm.setHwDecoding(!on) }
@@ -837,6 +842,15 @@ internal fun VideoPlayerGroupRows(
             // press is a dead end on a remote, and the chip already says whether there is anything
             // to reset.
             onClick = { savedScroll = scrollState.value; dialog = Dialog.RESET_PINS },
+        )
+        val parallel by vm.parallelFilms.collectAsStateWithLifecycle()
+        KeyedSettingRow(
+            quickKey = "vp_parallel",
+            icon = OwnTVIcon.PLAY,
+            title = stringResource(R.string.film_parallel),
+            desc = stringResource(R.string.film_parallel_description),
+            value = SettingValue.Switch(parallel),
+            onClick = { vm.setParallelFilms(!parallel) },
         )
         KeyedSettingRow(
             quickKey = "vp_external",
@@ -2183,12 +2197,50 @@ private fun ExternalPlayerDialog(
         tv.own.owntv.core.settings.SettingsRepository.ExternalPlayerSection.MOVIES to (stringResource(R.string.common_nav_movies) to movies),
         tv.own.owntv.core.settings.SettingsRepository.ExternalPlayerSection.SERIES to (stringResource(R.string.common_nav_series) to series),
     )
-    val switches: @Composable () -> Unit = {
-        PanelSwitches(sections.map { (section, v) -> Triple(v.first, v.second) { onToggle(section, !v.second) } }, onDone = onDismiss)
+    val context = LocalContext.current
+    val launcher = remember(context) { tv.own.owntv.core.player.ExternalPlayerLauncher(context) }
+    val apps = remember(launcher) { launcher.availablePlayers() }
+    var selected by remember { mutableStateOf(-1) }
+    val internal = stringResource(R.string.film_player_internal)
+    val system = stringResource(R.string.film_player_system)
+    if (selected < 0) {
+        PickerDialog(
+            title = stringResource(R.string.settings_external_player),
+            options = sections.mapIndexed { index, (section, state) ->
+                val saved = launcher.preferred(section.name)
+                val label = apps.firstOrNull { it.first == saved.substringAfter(':') }?.second
+                val value = when {
+                    state.second -> label ?: system
+                    label != null && saved.startsWith("fallback:") -> stringResource(R.string.film_player_recovery, label)
+                    else -> internal
+                }
+                index.toString() to stringResource(R.string.film_player_section, state.first, value)
+            },
+            selected = "0",
+            onSelect = { selected = it.toInt() },
+            onDismiss = onDismiss,
+        )
+    } else {
+        val (section, state) = sections[selected]
+        val saved = launcher.preferred(section.name)
+        val options = listOf("internal" to internal, "system" to system) + apps +
+            if (selected == 0) emptyList() else apps.map { (pkg, label) ->
+                "fallback:$pkg" to stringResource(R.string.film_player_recovery, label)
+            }
+        val trust = stringResource(R.string.film_player_trust)
+        PickerDialog(
+            title = state.first,
+            options = options,
+            descriptions = options.associate { it.first to trust },
+            selected = saved.ifBlank { if (state.second) "system" else "internal" },
+            onSelect = { value ->
+                launcher.setPreferred(section.name, if (value == "system" || value == "internal") "" else value)
+                onToggle(section, value != "internal" && !value.startsWith("fallback:"))
+                selected = -1
+            },
+            onDismiss = { selected = -1 },
+        )
     }
-    // Three switches: in the page's panel, a Stage popup elsewhere.
-    if (panelEditor(onDismiss) { switches() }) return
-    tv.own.owntv.ui.stage.StagePopup(onDismiss = onDismiss, title = stringResource(R.string.settings_external_player), body = stringResource(R.string.settings_external_player_description)) { switches() }
 }
 
 /** Row chip for OK previews first: "Off", "On" (both screens), or the one screen it is on for. */

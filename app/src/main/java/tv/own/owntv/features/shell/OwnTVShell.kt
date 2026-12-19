@@ -1906,6 +1906,17 @@ fun OwnTVShell(
                         }
                     }
                 }
+                val terminalFailure by player.error.collectAsStateWithLifecycle()
+                LaunchedEffect(terminalFailure, player.currentMediaContentKey) {
+                    if (terminalFailure != null && !isLiveStream && !isTunedLive && player.canOpenExternally) {
+                        val writer = movieVm.externalProgressWriter() ?: seriesVm.externalProgressWriter()
+                        externalDuration = player.duration.value
+                        if (player.recoverExternally(externalLauncher) { videoResult.launch(it) }) {
+                            progressWriter = writer
+                            exitPlayer()
+                        }
+                    }
+                }
                 PlayerHud(
                     player = if (liveOnExo) liveVm.previewEngine else mpvEngine, // HUD drives the active engine
                     onBack = exitPlayer,

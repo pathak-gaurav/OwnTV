@@ -692,6 +692,7 @@ class MovieViewModel(
             val source = sourceDao.getById(movie.sourceId)
             val url = resolvedUrlOrNull(movie, source) ?: return@launch
             externalPlayerLauncher.launch(
+                    section = tv.own.owntv.core.settings.SettingsRepository.ExternalPlayerSection.MOVIES.name,
                 url = url,
                 title = movie.name,
                 userAgent = source?.userAgent,
@@ -759,6 +760,8 @@ class MovieViewModel(
                 drmConfig = movie.drmConfig,
                 manifestType = movie.manifestType,
                 // Engine pins key on this, not on playUrl (a Stalker playUrl is minted per play).
+                catalogMovie = true,
+                multipleConnections = (source?.maxConnections ?: 0) > 1,
                 contentKey = pinKey,
                 jellyfinSourceId = source?.id?.takeIf { jellyfin },
                 // A Stalker create_link URL dies before a long film ends; give the player a way to

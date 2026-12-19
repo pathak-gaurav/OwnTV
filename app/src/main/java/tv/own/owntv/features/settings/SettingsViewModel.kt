@@ -488,7 +488,12 @@ class SettingsViewModel(
     /** Forget every per-item engine pin, so everything follows the "Movies & Series player" setting
      *  again. Also the escape hatch for pins older builds wrote automatically after a decode failure —
      *  those are stored identically to the user's own, so they can only be cleared wholesale. */
-    fun clearVodEnginePins() { viewModelScope.launch { vodEngineStore.clearAll() } }
+    val parallelFilms get() = player.parallelFilms
+    fun setParallelFilms(enabled: Boolean) = player.setParallelFilms(enabled)
+    fun clearVodEnginePins() {
+        player.resetLearnedRoutes()
+        viewModelScope.launch { vodEngineStore.clearAll() }
+    }
 
     /** How many channels are pinned to one engine (either direction), for the live reset row. */
     val livePinCount: StateFlow<Int> =

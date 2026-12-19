@@ -29,13 +29,29 @@ For an ordinary HTTP or HTTPS movie, open the bottom controls and move one step 
 
 Choose only a trusted app. The stream URL may contain account details. Video players can also receive request headers and the current position, which some players ignore. When launched from the playback controls, compatible apps can return their position and duration. Otherwise OwnTV keeps the point where you switched players. Protected content, Jellyfin sessions and catch-up archives stay in OwnTV.
 
-## Playback and storage in 1.0.6
+## Playback and storage in 1.0.7
 
-Open Stream info during playback for startup and stall timings. ExoPlayer measures the first rendered frame. MPV uses the first positive playback clock reading, which is less precise. The player remembers successful engine choices for up to 64 titles during a session. Manual pins, playlist overrides and engine-only choices take priority.
+### Parallel movie loading
 
-Timeline thumbnails use up to 30 frames sampled from scenes already watched. They are held in memory. Movie and next-episode preparation now resolves the host without requesting video bytes. This avoids competing with Play for a connection. ExoPlayer checks the first response for HLS and DASH hints and can rebuild the source on a format error. For eligible unrecognized streams with no custom headers, ExoPlayer and MPV can retry with a browser-style user agent. Enable at least one reconnect attempt to allow recovery.
+In **Settings → Video player**, turn **Parallel movie loading** on or off. Reopen the movie after changing it. Turn it off if another TV shares the subscription or the extra connection makes the stream slower.
 
-The artwork disk cache is capped at 48 MiB. Playlist databases, recordings and offline downloads use additional space.
+The app prepares the server address while you browse. Video data starts loading only after you press Play. For a direct MP4, MKV or WebM from a playlist reporting at least two connections, both engines can use the same local range reader. It checks the first response for a precise byte range, file length and strong ETag before fetching ahead. Single-connection and unknown limits, custom headers, expiring portal links, Jellyfin, protected content and declared adaptive playlists use normal playback.
+
+The reader can fetch up to two ranges at once, check the end of an MP4 for an index and estimate the position of a remote-control jump. The player's exact request takes priority. A changed file identity interrupts the read. An unsupported initial response falls back to the original stream. A failed parallel request reduces concurrency for that film. The in-memory cache holds up to 2 MiB on lower-memory TVs or 6 MiB on other devices, separate from decoder buffers and requests in flight. Memory pressure drops cached blocks. No movie cache is written to disk.
+
+### Recovery and player choice
+
+ExoPlayer inspects the first response for HLS and DASH playlists and rejects recognizable error pages. Eligible films can retry with a browser-style user agent. Keep at least one reconnect attempt enabled. If MPV falls back to software above 1080p, it can retry using hardware decoding with GPU compositing before handing off to ExoPlayer. The high-resolution software safeguard remains enabled by default.
+
+The app remembers a working engine for a title for up to 30 days and successful browser-style requests for a provider for seven days. Engine pins, per-playlist engine choices and engine-only settings take precedence. Reset saved player choices to clear the learned routes.
+
+Open **Video player → External player** and select Live TV, Movies or Series. Choose the built-in players, the Android default, or a listed app. Movies and series also offer **On playback error** for a trusted app. Android only lists apps that advertise compatible intents. The manual external button still opens a chooser. An external app can receive the full stream URL, including account details.
+
+### Stream info
+
+Check startup time, stalls, decoder and video format. For range playback the extra readings show the connection mode, last range speed in Mbps, cache hits and last HTTP status. The mode is a concurrency limit. MPV reports the first positive playback clock reading and ExoPlayer reports the first rendered frame. Keep in mind that range speed is a short sample, not the average bitrate of the movie.
+
+Timeline thumbnails use up to 30 frames from recently watched scenes. The artwork disk cache is capped at 48 MiB. Playlist databases, recordings and offline downloads use additional space.
 
 ## What to test
 

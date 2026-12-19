@@ -1013,6 +1013,7 @@ class SeriesViewModel(
             val url = resolvedEpisodeUrlOrNull(episode) ?: return@launch
             val source = sourceDao.getById(show.sourceId)
             externalPlayerLauncher.launch(
+                    section = tv.own.owntv.core.settings.SettingsRepository.ExternalPlayerSection.SERIES.name,
                 url = url,
                 title = episode.name.takeIf { it.isNotBlank() },
                 subtitle = show.name,
@@ -1115,6 +1116,8 @@ class SeriesViewModel(
                             { streamUrlResolver.resolve(source, ep.streamUrl, vod = true, episode = ep.episodeNumber) }
                         } else null,
                         httpHeaders = tv.own.owntv.core.settings.SourceOverrides.headersWithReferer(ep.httpHeaders, source),
+                        catalogEpisode = true,
+                        multipleConnections = (source?.maxConnections ?: 0) > 1,
                         drmConfig = ep.drmConfig,
                         manifestType = ep.manifestType,
                         jellyfinSourceId = source?.id?.takeIf { jellyfin },
