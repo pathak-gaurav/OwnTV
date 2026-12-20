@@ -29,4 +29,5 @@
     <string name="stability_last" translatable="false">Last sync · %1$s</string>
     <string name="stability_oldest" translatable="false">Oldest playlist sync · %1$s</string>
     <string name="stability_never" translatable="false">No completed sync yet</string>
+    <string name="stability_recovery">The last launch was interrupted. Automatic playback and startup refresh were skipped. Check More &#8594; Error log for details.</string>
 </resources>

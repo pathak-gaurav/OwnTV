@@ -4,7 +4,12 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
+import androidx.lifecycle.lifecycleScope
 import androidx.room.useWriterConnection
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -53,9 +58,6 @@ import tv.own.owntv.core.theme.UiZoom
 open class MainActivity : ComponentActivity() {
     companion object {
         private const val TAG = "OwnTVHome"
-
-        /** Bounded wait for the startup database probe (see [probeDatabase]). */
-        private const val DB_PROBE_TIMEOUT_MS = 5_000L
 
         /**
          * Hard ceiling on the splash. A stuck DataStore/profile read must never leave the user
@@ -139,21 +141,23 @@ open class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        started = false
         super.onStop()
         // A picture-in-picture window only pauses the activity, so playback there never reaches this.
-        if (!isChangingConfigurations) visibility.activityStopped()
-        handOff.onActivityStopped()
+        if (databaseReady && !isChangingConfigurations) visibility.activityStopped()
+        if (databaseReady) handOff.onActivityStopped()
+        if (!isChangingConfigurations) (application as OwnTVApp).finishLaunch()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     override fun onDestroy() {
-        visibility.removeListener(onVisibility)
+        if (databaseReady) visibility.removeListener(onVisibility)
         super.onDestroy()
     }
 
     override fun onResume() {
         super.onResume()
-        handOff.onActivityResumed()
+        if (databaseReady) handOff.onActivityResumed()
     }
 
     /** Every screen this activity opens (a trailer in YouTube, a system settings page) is a hand-off. */
@@ -161,41 +165,37 @@ open class MainActivity : ComponentActivity() {
         tv.own.owntv.features.pip.startAsHandOff(intent) { super.startActivity(it, options) }
     }
 
+    private var recovering = false
+    private var databaseReady = false
+    private var started = false
+
     override fun onStart() {
         super.onStart()
+        started = true
+        if (databaseReady) startSession()
+    }
+
+    private fun startSession() {
         // Paired with onStop (see [onVisibility]); notably the TV screensaver, which kicks in during a long pause.
         visibility.activityStarted()
         // Staleness-based auto refresh on resume (interval modes only — STARTUP is cold-start only). The
         // ViewModel throttles this internally so a quick toggle doesn't re-run the check.
-        shellViewModel.checkAutoRefresh(includeStartup = false)
+        if (!recovering) shellViewModel.checkAutoRefresh(includeStartup = false)
     }
 
-    /**
-     * Probe the database before anything touches it. Room opens lazily, so a failed migration would
-     * otherwise surface as a random crash inside whichever coroutine queried first — and with the
-     * destructive fallback gone that crash would repeat on every launch. Opening it here, on a
-     * worker thread with a bounded wait, turns that into a deterministic recovery screen.
-     *
-     * On a healthy install this is a version check on an already-migrated file: milliseconds, and it
-     * is work the first query would have done anyway. A timeout is treated as "healthy" so a slow
-     * device never sits on a blank window.
-     */
-    private fun probeDatabase(): String? {
-        var error: String? = null
-        val worker = Thread {
-            // Core configures a SQLiteDriver, and `openHelper` throws outright
-            // once one is set. Opening a connection is what this probe was always really doing —
-            // forcing Room to run the migration chain now rather than inside the first query.
-            runCatching {
-                kotlinx.coroutines.runBlocking {
-                    get<tv.own.owntv.core.database.OwnTVDatabase>().useWriterConnection { }
-                }
-            }.onFailure { error = it.message ?: it.javaClass.simpleName }
+    // Room can spend seconds opening a large catalog after an update. Keep the
+    // main looper free, and never start shell queries on a failed migration.
+    private suspend fun probeDatabase(): String? = withContext(Dispatchers.IO) {
+        try {
+            get<tv.own.owntv.core.database.OwnTVDatabase>().useWriterConnection { }
+            null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            val error = failure.message ?: failure.javaClass.simpleName
+            Log.e(TAG, "database probe failed: $error")
+            error
         }
-        worker.start()
-        worker.join(DB_PROBE_TIMEOUT_MS)
-        if (error != null) Log.e(TAG, "database probe failed: $error")
-        return error
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -207,7 +207,6 @@ open class MainActivity : ComponentActivity() {
         // The window only pauses the activity, so onStop's relock never runs while it is open: going into
         // it is leaving the app, and a channel from a category the PIN opened stops there too.
         addOnPictureInPictureModeChangedListener { if (it.isInPictureInPictureMode) shellViewModel.relockCategories() }
-        visibility.addListener(onVisibility)
         val splashDeadline = SystemClock.uptimeMillis() + SPLASH_TIMEOUT_MS
         var readyAt = 0L
         splash.setKeepOnScreenCondition {
@@ -221,11 +220,40 @@ open class MainActivity : ComponentActivity() {
         }
         pendingDeepLink = LauncherDeepLink.parse(intent.data)
         Log.d(TAG, "onCreate deepLinkHost=${intent.data?.host} deepLinkType=${pendingDeepLink?.javaClass?.simpleName ?: "none"}")
-        val dbError = probeDatabase()
-        if (dbError != null) {
-            contentReady = true // the recovery screen IS the destination — don't hold the splash over it
-            startupSettled = true
-            setContent {
+        var pending by mutableStateOf(true)
+        var failure by mutableStateOf<String?>(null)
+        lifecycleScope.launch {
+            recovering = withContext(Dispatchers.IO) { (application as OwnTVApp).launchGuard.begin() }
+            if (recovering) pendingDeepLink = null
+            failure = probeDatabase()
+            Perf.stamp("db-probed")
+            if (failure == null) {
+                if (recovering) {
+                    android.widget.Toast.makeText(this@MainActivity, R.string.stability_recovery, android.widget.Toast.LENGTH_LONG).show()
+                }
+                databaseReady = true
+                visibility.addListener(onVisibility)
+                if (started) startSession()
+            } else {
+                contentReady = true
+                startupSettled = true
+            }
+            pending = false
+        }
+        setContent {
+            if (pending) {
+                val upgrading by DatabaseUpgrade.running.collectAsState()
+                if (upgrading) {
+                    tv.own.owntv.features.recovery.DatabaseMigrationScreen()
+                } else {
+                    Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        tv.own.owntv.ui.components.OwnTVSpinner()
+                    }
+                }
+                return@setContent
+            }
+            val dbError = failure
+            if (dbError != null) {
                 tv.own.owntv.features.recovery.DatabaseRecoveryScreen(
                     message = dbError,
                     onRetry = { recreate() },
@@ -236,11 +264,8 @@ open class MainActivity : ComponentActivity() {
                         finishAffinity()
                     },
                 )
+                return@setContent
             }
-            return
-        }
-        Perf.stamp("db-probed") // main thread was blocked here: everything above is pre-composition
-        setContent {
             // First composition pass — splits "process start → Compose is running" from
             // "Compose is running → the destination's data arrived".
             // Deliberately a Unit-returning remember: the point is the side effect happening DURING
@@ -368,7 +393,7 @@ open class MainActivity : ComponentActivity() {
 
             // "Refresh on startup" — re-sync sources once the active profile is known.
             LaunchedEffect(activeProfileId) {
-                if ((activeProfileId ?: -1L) >= 0L) viewModel.checkAutoRefresh(includeStartup = true)
+                if (!recovering && (activeProfileId ?: -1L) >= 0L) viewModel.checkAutoRefresh(includeStartup = true)
             }
 
             OwnTVTheme(
@@ -497,7 +522,15 @@ open class MainActivity : ComponentActivity() {
                                 onDeepLinkConsumed = { pendingDeepLink = null },
                                 isOffline = !isOnline,
                                 onExitApp = { finish() },
-                                onStartupSettled = { startupSettled = true },
+                                skipStartupPlayback = recovering,
+                                onStartupSettled = {
+                                    startupSettled = true
+                                    lifecycleScope.launch {
+                                        kotlinx.coroutines.delay(8_000)
+                                        (application as OwnTVApp).finishLaunch()
+                                        recovering = false
+                                    }
+                                },
                                 onSwitchProfile = {
                                     // Stop playback and return to the "Who's watching?" gate — no app restart.
                                     tv.own.owntv.features.profiles.stopPlaybackForProfileGate(shellViewModel, engines)

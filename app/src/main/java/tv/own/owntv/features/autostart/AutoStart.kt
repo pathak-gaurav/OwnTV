@@ -41,10 +41,28 @@ internal object AutoStart {
 
     /** A boot or an update: open OwnTV if that option is on, and start or stop the wake listener. */
     fun onBroadcast(context: Context, trigger: AutoStartTrigger) {
+        if (trigger == AutoStartTrigger.APP_UPDATED) restoreMissingLauncher(context)
         val options = AutoStartStore(context).read()
         val canStart = canStartFromBackground(context)
         if (AutoStartPolicy.shouldLaunch(trigger, options, canStart)) launch(context)
         syncWakeListener(context, options, canStart)
+    }
+
+    // Component overrides survive APK replacement. Repair only an orphaned icon
+    // selection. Leave a working custom icon and the package's enabled state alone.
+    private fun restoreMissingLauncher(context: Context) {
+        runCatching {
+            val pm = context.packageManager
+            if (pm.getLeanbackLaunchIntentForPackage(context.packageName) != null ||
+                pm.getLaunchIntentForPackage(context.packageName) != null) return
+            val main = android.content.ComponentName(context, tv.own.owntv.MainActivity::class.java)
+            if (pm.getComponentEnabledSetting(main) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) return
+            val selected = tv.own.owntv.core.brand.AppIconSwitcher.applied(context)
+            if (selected != tv.own.owntv.core.brand.AppIcon.DEFAULT) return
+            pm.setComponentEnabledSetting(
+                main, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP,
+            )
+        }
     }
 
     /**

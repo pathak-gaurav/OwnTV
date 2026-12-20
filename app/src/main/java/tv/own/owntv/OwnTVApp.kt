@@ -49,6 +49,12 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
     )
 
+    internal val launchGuard by lazy { LaunchGuard(java.io.File(noBackupFilesDir, "launch.pending")) }
+    internal fun finishLaunch() { appScope.launch { launchGuard.finish() } }
+
+    @Volatile private var activeImages: ImageLoader? = null
+    @Volatile internal var activeEngines: tv.own.owntv.player.PlaybackEngines? = null
+
     override val workManagerConfiguration: androidx.work.Configuration
         get() = androidx.work.Configuration.Builder()
             .setWorkerFactory(tv.own.owntv.core.sync.work.KoinWorkerFactory())
@@ -116,12 +122,11 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         // repository instead of relying on core to guess it, the same as the phone app does. A
         // default that happens to be right for one app is a trap for every other one.
         tv.own.owntv.core.CoreBuildInfo.releaseRepo = "pathak-gaurav/OwnTV"
-        // Fixed for this process before any player exists: the setting applies only after a restart.
-        tv.own.owntv.core.player.FfmpegAudioSetting.load(this)
         // First thing after the context exists: a crash from here on leaves a trace on disk that the
         // user can export from Settings, instead of being lost with the process.
         tv.own.owntv.core.util.CrashRecorder.diagnostics = { tv.own.owntv.player.LiveDiagnosticsLog.snapshot() }
         tv.own.owntv.core.util.CrashRecorder.install(this)
+        tv.own.owntv.core.player.FfmpegAudioSetting.load(this)
         // Core learns a panel's session limit while syncing; the engine is what acts on it. Registered
         // before Koin so the very first source flow already reaches the player (see LiveSessionLimit).
         tv.own.owntv.core.player.LiveSessionLimit.report = tv.own.owntv.player.LiveStreamQuirks::rememberSessionLimit
@@ -146,7 +151,7 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         // is next in the background, never while it is on screen.
         tv.own.owntv.core.brand.AppIconSwitcher.start(this, GlobalContext.get().get())
         // Auto start on wake-up: a force stop ends the wake listener, so the next app start brings it back.
-        tv.own.owntv.features.autostart.AutoStart.onAppStarted(this)
+        runCatching { tv.own.owntv.features.autostart.AutoStart.onAppStarted(this) }
         tv.own.owntv.features.autostart.AutoStartProfileGate(this).register()
         // Diagnostics switch and the one-shot settings migrations — core's, shared with the phone, which
         // used to run none of them.
@@ -232,7 +237,7 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
             // under the deliberately small memory cap.
             .allowRgb565(true)
             .crossfade(if (lowRam) 0 else 120)
-            .build()
+            .build().also { activeImages = it }
     }
 
     /**
@@ -259,11 +264,11 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         @Suppress("DEPRECATION")
         if (level == TRIM_MEMORY_RUNNING_LOW || level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
             level == android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE) {
-            runCatching { SingletonImageLoader.get(this).memoryCache?.clear() }
+            runCatching { activeImages?.memoryCache?.clear() }
         }
         // The engines judge the level themselves: UI_HIDDEN (every Home press) is not pressure for them,
         // and used to leave mpv on a trimmed cache for the rest of the session.
-        runCatching { GlobalContext.getOrNull()?.getOrNull<tv.own.owntv.player.PlaybackEngines>()?.onTrimMemory(level) }
+        runCatching { activeEngines?.onTrimMemory(level) }
     }
 }
 

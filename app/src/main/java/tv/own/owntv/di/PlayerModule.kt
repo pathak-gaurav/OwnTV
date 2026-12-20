@@ -31,7 +31,7 @@ val playerModule = module {
             livePreview = get(),
             pool = get(),
             heroPreview = get(),
-        )
+        ).also { (androidContext().applicationContext as? tv.own.owntv.OwnTVApp)?.activeEngines = it }
     }
     // Whether the app can be seen and heard: the activity started and the television still connected.
     // MainActivity feeds it and frees / restores the engines on its changes.
