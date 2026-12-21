@@ -1993,26 +1993,28 @@ fun OwnTVShell(
                     // VOD engine toggle (movies/series only — live and catch-up channels keep their own
                     // engine handling above): flip the current item between mpv and ExoPlayer.
                     vodOnExo = if (!isLiveStream && !isTunedLive) vodExoActive else null,
-                    onNativePlayer = if (!isLiveStream && !isTunedLive && player.canOpenNative) {
-                        {
-                            val writer = movieVm.externalProgressWriter() ?: seriesVm.externalProgressWriter()
-                            externalDuration = player.duration.value
-                            if (player.openNative(externalLauncher) { videoResult.launch(it) }) {
-                                progressWriter = writer
-                                exitPlayer()
+                    launchActions = tv.own.owntv.player.PlayerLaunchActions(
+                        native = if (!isLiveStream && !isTunedLive && player.canOpenNative) {
+                            {
+                                val writer = movieVm.externalProgressWriter() ?: seriesVm.externalProgressWriter()
+                                externalDuration = player.duration.value
+                                if (player.openNative(externalLauncher) { videoResult.launch(it) }) {
+                                    progressWriter = writer
+                                    exitPlayer()
+                                }
                             }
-                        }
-                    } else null,
-                    onExternalPlayer = if (!isLiveStream && !isTunedLive && player.canOpenExternally) {
-                        {
-                            val writer = movieVm.externalProgressWriter() ?: seriesVm.externalProgressWriter()
-                            externalDuration = player.duration.value
-                            if (player.openExternal(externalLauncher) { videoResult.launch(it) }) {
-                                progressWriter = writer
-                                exitPlayer()
+                        } else null,
+                        external = if (!isLiveStream && !isTunedLive && player.canOpenExternally) {
+                            {
+                                val writer = movieVm.externalProgressWriter() ?: seriesVm.externalProgressWriter()
+                                externalDuration = player.duration.value
+                                if (player.openExternal(externalLauncher) { videoResult.launch(it) }) {
+                                    progressWriter = writer
+                                    exitPlayer()
+                                }
                             }
-                        }
-                    } else null,
+                        } else null,
+                    ),
                     onToggleVodEngine = if (!isLiveStream && !isTunedLive) player::toggleVodEngine else null,
                     // ADD SUBTITLES entry: movies/episodes only, and only when the play path set an
                     // item context. Opens the OpenSubtitles search overlay below.

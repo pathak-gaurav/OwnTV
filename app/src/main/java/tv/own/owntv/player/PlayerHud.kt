@@ -123,6 +123,12 @@ private sealed interface TuneOsd {
     data class Message(val digits: String, val text: String) : TuneOsd
 }
 
+/** Keep both launch targets in one parameter in the large Compose HUD signature. */
+data class PlayerLaunchActions(
+    val external: (() -> Unit)? = null,
+    val native: (() -> Unit)? = null,
+)
+
 @Composable
 fun PlayerHud(
     player: PlaybackEngine,
@@ -197,8 +203,7 @@ fun PlayerHud(
     // true = currently playing on ExoPlayer.
     vodOnExo: Boolean? = null,
     onToggleVodEngine: (() -> Unit)? = null,
-    onExternalPlayer: (() -> Unit)? = null,
-    onNativePlayer: (() -> Unit)? = null,
+    launchActions: PlayerLaunchActions = PlayerLaunchActions(),
     // Movie/episode only: open the OpenSubtitles search from the Subtitles dialog.
     // Null for Live TV and when there's no current-item context, which hides the ADD SUBTITLES row.
     onSearchSubtitles: (() -> Unit)? = null,
@@ -240,6 +245,8 @@ fun PlayerHud(
     // Live only: the Sources button and its list. Null hides the button.
     sources: HudSources? = null,
 ) {
+    val onExternalPlayer = launchActions.external
+    val onNativePlayer = launchActions.native
     // Nothing that ticks is read in this root scope: with the controls hidden it used to recompose
     // the whole HUD once a second for a position nobody could see. The offset, the archive clock and the
     // position are handed down as lambdas and read by the piece that draws them.
@@ -803,7 +810,7 @@ fun PlayerHud(
                     onOtherChannels = onOtherChannels, otherChannelsCount = otherChannelsCount,
                     hasSources = sources != null,
                     compatMode = compatMode, onToggleCompatMode = toggleCompat,
-                    vodOnExo = vodOnExo, onToggleVodEngine = toggleVod, onExternalPlayer = onExternalPlayer, onNativePlayer = onNativePlayer,
+                    vodOnExo = vodOnExo, onToggleVodEngine = toggleVod, launchActions = launchActions,
                     onInfo = { showInfo = !showInfo }, infoOn = showInfo,
                     onReport = {
                         val meta = player.currentMeta.value

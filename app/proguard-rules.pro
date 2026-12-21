@@ -22,3 +22,8 @@
 #     EpgAutoRefresh, PlaylistAutoRefresh, ...) round-trip through Enum.name/valueOf.
 #     Renaming a constant would silently reset settings and break old backups. ---
 -keep enum tv.own.owntv.** { *; }
+
+# Android 12 ART rejected the optimized PlayerHud register types on Hisense.
+# Keep these wide Compose methods out of R8 class merging and signature rewriting.
+-keep class tv.own.owntv.player.PlayerHudKt { public static void PlayerHud(...); }
+-keep class tv.own.owntv.player.PlayerHudChromeKt { public static void BottomBar(...); }

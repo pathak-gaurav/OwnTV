@@ -373,7 +373,7 @@ internal fun BottomBar(
     liveProgrammes: List<LiveProgramme> = emptyList(),
     liveGaps: () -> List<LongRange> = { emptyList() },
     compatMode: Boolean?, onToggleCompatMode: (() -> Unit)?,
-    vodOnExo: Boolean?, onToggleVodEngine: (() -> Unit)?, onExternalPlayer: (() -> Unit)?, onNativePlayer: (() -> Unit)? = null,
+    vodOnExo: Boolean?, onToggleVodEngine: (() -> Unit)?, launchActions: PlayerLaunchActions,
     onInfo: (() -> Unit)? = null, infoOn: Boolean = false, onReport: (() -> Unit)? = null,
     favorite: Boolean = false, onToggleFavorite: (() -> Unit)? = null,
     onPreviousChannel: (() -> Unit)? = null,
@@ -387,6 +387,8 @@ internal fun BottomBar(
     seekUpFocus: FocusRequester? = null,
     onBack: () -> Unit,
 ) {
+    val onExternalPlayer = launchActions.external
+    val onNativePlayer = launchActions.native
     // Changes only while rewound into the archive. The film position is read lower still, by
     // [VodTimeline], so the tool buttons do not redraw every second.
     val timeshiftOffsetSec = timeshiftOffset()
