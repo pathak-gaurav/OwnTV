@@ -178,10 +178,8 @@ More in **[extras/screenshots/](extras/screenshots/)**.
 
 ### Project layout
 
-This repository is the **Android TV app**. Everything underneath it — database, sync, parsers, EPG,
-backup, settings storage, the playback engines and every translated string — is a separate core
-library, shared with the [**OwnTV Mobile**](https://github.com/ahXN00/OwnTV_Mobile) app for phones
-and tablets.
+This repository contains the **Android TV app** and its shared libraries under `OwnTV_Core/`.
+Both the app and the Core source are maintained on `main` in this fork.
 
 ```
 OwnTV/  (this repo)
@@ -191,7 +189,7 @@ tv.own.owntv/
 ├── features/    setup, shell, live, movies, series, search, downloads, epg, profiles, settings
 └── di/          Koin modules
 
-OwnTV_Core/  (separate repo, published as tv.own.owntv:core / :player-core)
+OwnTV_Core/  (included in this repository)
 ├── core/        database, network, parsers, Stalker, repository, sync, strings
 └── player-core/ libmpv + ExoPlayer engines, fallback ladder, watchdogs, diagnostics
 
@@ -202,7 +200,7 @@ OwnTV_Mobile/  (separate repo, the phone and tablet app on the same core)
 
 - 📱 **[OwnTV Mobile](https://github.com/ahXN00/OwnTV_Mobile)** — the phone and tablet app, built on
   the same core.
-- 🧩 **[OwnTV Core](https://github.com/ahXN00/OwnTV_Core)** — the shared engine both apps run on.
+- 🧩 **[Upstream OwnTV Core](https://github.com/ahXN00/OwnTV_Core)** — the upstream shared libraries.
 
 ## 📚 Docs (`extras/`)
 
@@ -218,10 +216,10 @@ The original app keeps its own settings. Add your playlist in **OwnTV Stability*
 
 ## Building from source
 
-Clone with the pinned playback library included.
+Clone `main`. The playback library source is included; no submodule setup is needed.
 
 ```sh
-git clone --recurse-submodules --branch playback-stability https://github.com/pathak-gaurav/OwnTV.git
+git clone --branch main https://github.com/pathak-gaurav/OwnTV.git
 cd OwnTV
 ./gradlew :app:assembleStandardDebug
 ```

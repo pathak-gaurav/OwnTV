@@ -40,10 +40,10 @@ dependencyResolutionManagement {
     }
 }
 
-// Pin both engines to the tested fork. Keep the local source override for development.
+// Use the shared libraries checked into this repository by default.
 val playerSource = providers.gradleProperty("owntv.corePath").orNull?.takeIf { it.isNotBlank() } ?: "OwnTV_Core"
 check(file("$playerSource/settings.gradle.kts").isFile) {
-    "Missing player source. Run git submodule update --init --recursive."
+    "Missing player source at $playerSource. Check the checkout or the owntv.corePath override."
 }
 includeBuild(playerSource)
 

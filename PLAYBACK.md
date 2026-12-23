@@ -97,10 +97,9 @@ These are acceptance targets for on-device measurement. They are not established
 Use JDK 25 and Android SDK 37. From this branch run
 
 ```sh
-git submodule update --init --recursive
 ./gradlew :app:assembleStandardDebug
 cd OwnTV_Core
 ./gradlew :player-core:testDebugUnitTest
 ```
 
-On Windows use `gradlew.bat`. The standard APK targets ARM and ARM64. The submodule pins the player revision. Leave `owntv.corePath` unset unless testing another checkout.
+On Windows use `gradlew.bat`. The standard APK targets ARM and ARM64. The player source is included under `OwnTV_Core/`. Leave `owntv.corePath` unset unless testing another checkout.

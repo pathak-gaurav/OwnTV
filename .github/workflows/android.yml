@@ -1,6 +1,6 @@
 name: Android CI
 
-# Run every check against the exact shared-library commit pinned by the fork.
+# Run checks against the app and the Core source checked in alongside it.
 
 on:
   push:
@@ -13,7 +13,7 @@ on:
 permissions:
   contents: read
 
-# Build both libraries from the pinned submodule. Native libmpv comes from the public Maven repository.
+# Native libmpv comes from the public Maven repository.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -25,8 +25,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          submodules: true
 
       - name: Set up JDK 25
         uses: actions/setup-java@v6
@@ -76,8 +74,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          submodules: true
 
       - name: Set up JDK 25
         uses: actions/setup-java@v6
