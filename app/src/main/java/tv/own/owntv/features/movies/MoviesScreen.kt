@@ -219,7 +219,10 @@ fun MoviesScreen(
         scope.launch {
             val pos = if (resumeMode == SettingsRepository.ResumeMode.NEVER) 0L else vm.savedPositionMs(m)
             when {
-                resumeMode == SettingsRepository.ResumeMode.ASK && pos >= 10_000 -> resumePrompt = m to pos
+                resumeMode == SettingsRepository.ResumeMode.ASK && pos >= 10_000 -> {
+                    vm.prepareMovie(m, selected = true)
+                    resumePrompt = m to pos
+                }
                 resumeMode == SettingsRepository.ResumeMode.AUTO && pos > 0 -> { vm.play(m, pos, onFullscreen) }
                 else -> { vm.play(m, 0, onFullscreen) }
             }
@@ -420,6 +423,7 @@ fun MoviesScreen(
         }
         onDispose { onEntryHook?.invoke(null) }
     }
+    DisposableEffect(vm) { onDispose { vm.cancelMovieFocus() } }
 
     // Manual panel widths (Settings → Layout → Panel widths), mapped onto Stage: Separate = the column,
     // the posters and the details card (Poster panel 0% = no card); Cinematic = the sheet and the hero height.
@@ -869,7 +873,7 @@ fun MoviesScreen(
             positionMs = pos,
             onResume = { resumePrompt = null; vm.play(m, pos, onFullscreen) },
             onStartOver = { resumePrompt = null; vm.play(m, 0, onFullscreen) },
-            onDismiss = { resumePrompt = null },
+            onDismiss = { vm.cancelMovieFocus(); resumePrompt = null },
         )
     }
 

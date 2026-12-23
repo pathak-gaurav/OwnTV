@@ -578,12 +578,24 @@ class MovieViewModel(
     }
     fun setSearchQuery(query: String) { _search.value = query }
     private var warmMovie: kotlinx.coroutines.Job? = null
+    private fun engineKey(movie: MovieEntity) =
+        tv.own.owntv.core.player.enginePinKey(movie.sourceId, "MOVIE", movie.remoteId)
+
+    fun cancelMovieFocus() {
+        warmMovie?.cancel()
+        player.cancelMovieFocus()
+    }
 
     fun onMovieFocused(movie: MovieEntity) {
         _selectedMovie.value = movie
+        cancelMovieFocus()
+        prepareMovie(movie, selected = false)
+    }
+
+    fun prepareMovie(movie: MovieEntity, selected: Boolean) {
         warmMovie?.cancel()
         warmMovie = viewModelScope.launch {
-            kotlinx.coroutines.delay(350)
+            if (!selected) kotlinx.coroutines.delay(850)
             if (movie.drmConfig != null || player.hasActiveStream || settings.externalPlayerMovies.first()) return@launch
             val pid = currentProfileId() ?: return@launch
             if (!tv.own.owntv.core.content.AdultCategoryClassifier.allows(pid, movie.categoryId, profileDao, categoryDao) ||
@@ -592,7 +604,9 @@ class MovieViewModel(
             if (streamUrlResolver.needsResolve(source) || tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(movie.streamUrl)) return@launch
             val reusable = source.userAgent.isNullOrBlank() && movie.manifestType == null &&
                 SourceOverrides.headersWithReferer(movie.httpHeaders, source).isNullOrBlank()
-            player.warmFilm(movie.streamUrl, if (reusable) source.maxConnections else 1)
+            if (reusable) {
+                player.warmCatalogMovie(movie.streamUrl, engineKey(movie), source.maxConnections, SourceOverrides.vodEngineOf(source), selected)
+            } else player.warmFilm(movie.streamUrl, 1)
         }
     }
 
@@ -759,7 +773,12 @@ class MovieViewModel(
             // streamUrl stays the cmd — it's the item's identity (engine pins, downloads, history).
             val playUrl = if (jellyfin) movie.streamUrl else resolvedUrlOrNull(movie, source) ?: return@launch
             Log.d(TAG, "play movieId=${movie.id} profile=$pid startPositionMs=$startPositionMs")
-            val pinKey = tv.own.owntv.core.player.enginePinKey(movie.sourceId, "MOVIE", movie.remoteId)
+            val pinKey = engineKey(movie)
+            if (!jellyfin && movie.drmConfig == null && movie.manifestType == null && source != null &&
+                sourceUa.isNullOrBlank() && !streamUrlResolver.needsResolve(source) &&
+                SourceOverrides.headersWithReferer(movie.httpHeaders, source).isNullOrBlank()) {
+                player.warmCatalogMovie(playUrl, pinKey, source.maxConnections, SourceOverrides.vodEngineOf(source), selected = true)
+            }
             player.play(
                 playUrl,
                 title = movie.name,
