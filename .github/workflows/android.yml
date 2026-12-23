@@ -4,10 +4,10 @@ name: Android CI
 
 on:
   push:
-    branches: [ playback-stability ]
+    branches: [ main ]
     # Stability releases are signed locally and published explicitly.
   pull_request:
-    branches: [ playback-stability ]
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
