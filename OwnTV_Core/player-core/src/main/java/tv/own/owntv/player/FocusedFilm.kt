@@ -22,12 +22,18 @@ internal class FocusedFilm(client: OkHttpClient, url: String, private val agent:
     private val ready = CountDownLatch(1)
     private val response = AtomicReference<Response?>()
     private val claimed = AtomicBoolean()
+    private val trace = FilmOpenTrace.open("focus", "initial")
+    internal val traceId: Int get() = trace.id
 
     init {
         call.enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) = ready.countDown()
+            override fun onFailure(call: Call, e: IOException) {
+                FilmOpenTrace.failed(trace, "io")
+                ready.countDown()
+            }
             override fun onResponse(call: Call, response: Response) {
-                this@FocusedFilm.response.set(response)
+                FilmOpenTrace.headers(trace, response)
+                this@FocusedFilm.response.set(FilmOpenTrace.wrap(response, trace))
                 if (call.isCanceled()) this@FocusedFilm.response.getAndSet(null)?.close()
                 ready.countDown()
             }
@@ -38,20 +44,33 @@ internal class FocusedFilm(client: OkHttpClient, url: String, private val agent:
 
     /** Called only on the loader thread. Keep the original final URL after redirects. */
     fun take(actual: Request): Response? {
-        if (actual.url != request.url || actual.method != request.method ||
-            actual.headers.names().any { actual.headers(it) != request.headers(it) } ||
-            actual.header("User-Agent") != agent || !claimed.compareAndSet(false, true)) return null
+        val compatible = actual.url == request.url && actual.method == request.method &&
+            actual.headers.names().none { actual.headers(it) != request.headers(it) } &&
+            actual.header("User-Agent") == agent
+        if (!compatible || !claimed.compareAndSet(false, true)) {
+            FilmOpenTrace.event("r${trace.id} focus-take miss compatible=$compatible")
+            return null
+        }
+        val waitStart = System.nanoTime()
         try {
-            if (!ready.await(12, TimeUnit.SECONDS)) close()
+            if (!ready.await(12, TimeUnit.SECONDS)) {
+                FilmOpenTrace.event("r${trace.id} focus-take timeout")
+                close()
+            }
         } catch (e: InterruptedException) {
+            FilmOpenTrace.event("r${trace.id} focus-take interrupted")
             close()
             Thread.currentThread().interrupt()
             throw java.io.InterruptedIOException()
         }
-        return response.getAndSet(null)
+        val taken = response.getAndSet(null)
+        val waitMs = (System.nanoTime() - waitStart) / 1_000_000
+        FilmOpenTrace.event("r${trace.id} focus-take ${if (taken != null) "hit" else "empty"} waitMs=$waitMs")
+        return taken
     }
 
     override fun close() {
+        FilmOpenTrace.event("r${trace.id} focus-close")
         call.cancel()
         ready.countDown()
         // Closing an unread HTTP/1 body can drain the socket. Focus changes

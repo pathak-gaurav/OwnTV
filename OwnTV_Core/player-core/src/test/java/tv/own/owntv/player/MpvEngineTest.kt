@@ -338,6 +338,157 @@ class MpvEngineTest {
     }
 
     @Test
+    fun busyFilmRetriesOnceAfterSessionRelease() {
+        h.playFilm(F1)
+        refuseOpenWithSessionLimit()
+        assertNull(h.player.error.value)
+        assertTrue(h.player.buffering.value)
+        h.advance(1_999)
+        assertEquals(listOf(F1), h.core.loads)
+        h.advance(1)
+        assertEquals(listOf(F1, F1), h.core.loads)
+        refuseOpenWithSessionLimit()
+        h.advance(30_000)
+        assertEquals(listOf(F1, F1), h.core.loads)
+        assertEquals(PlaybackFailure.AccountInUse, h.player.error.value)
+        assertFalse(h.player.buffering.value)
+    }
+
+    @Test
+    fun busyFilmCutMidStreamRetriesFromItsPosition() {
+        h.playFilm(F1)
+        h.opened(positionSecs = 600, durationSecs = 6_000)
+        refuseMidStreamWithSessionLimit()
+        assertNull(h.player.error.value)
+        assertTrue(h.player.buffering.value)
+        h.advance(2_000)
+        assertEquals(listOf(F1, F1), h.core.loads)
+        assertEquals("600.000", h.core.props["start"])
+    }
+
+    @Test
+    fun aBusyArchiveCutMidStreamDoesNotRetryAtAnOffset() {
+        h.player.play(F1, isLive = false, isArchive = true)
+        h.settle()
+        h.opened(positionSecs = 600, durationSecs = 6_000)
+        refuseMidStreamWithSessionLimit()
+        h.advance(50_000)
+        assertEquals(listOf(F1), h.core.loads)
+        assertEquals(PlaybackFailure.AccountInUse, h.player.error.value)
+    }
+
+    @Test
+    fun aBusyCutBeforePlaybackDoesNotTerminalWhileTheWatchdogIsStillArmed() {
+        h.playFilm(F1)
+        h.opened(positionSecs = 0, durationSecs = 3_600)
+        refuseOpenWithSessionLimit()
+        assertNull(h.player.error.value)
+        assertTrue(h.player.buffering.value)
+        h.advance(1_999)
+        assertEquals(listOf(F1), h.core.loads)
+        assertNull(h.player.error.value)
+        h.advance(1)
+        assertEquals(listOf(F1, F1), h.core.loads)
+    }
+
+    @Test
+    fun theFilmWatchdogDoesNotPreemptAPendingBusyRetry() {
+        h.playFilm(F1)
+        // A valid audio/video file is loaded, but its dimensions and bitrate have not arrived yet.
+        h.core.props["track-list/count"] = 2
+        h.core.props["track-list/0/type"] = "video"; h.core.props["track-list/0/id"] = 1
+        h.core.props["track-list/0/codec"] = "h264"; h.core.props["track-list/0/selected"] = true
+        h.core.props["track-list/1/type"] = "audio"; h.core.props["track-list/1/id"] = 1
+        h.core.props["track-list/1/codec"] = "aac"; h.core.props["track-list/1/selected"] = true
+        h.core.props["hwdec-current"] = "mediacodec"
+        h.core.fileLoaded()
+        h.core.property("duration", 3_600)
+        h.settle()
+        h.advance(5_500)
+        assertEquals(listOf(F1), h.cores.flatMap { it.loads })
+
+        refuseOpenWithSessionLimit()
+        // At +1.5 s the no-metadata watchdog would fire if it survived the busy recovery.
+        h.advance(1_500)
+        assertNull(h.player.error.value)
+        assertTrue(h.player.buffering.value)
+        assertEquals(listOf(F1), h.cores.flatMap { it.loads })
+        h.advance(499)
+        assertEquals(listOf(F1), h.cores.flatMap { it.loads })
+        h.advance(1)
+        assertEquals(listOf(F1, F1), h.cores.flatMap { it.loads })
+    }
+
+    @Test
+    fun aNewFilmCancelsAPendingBusyRetry() {
+        h.playFilm(F1)
+        refuseOpenWithSessionLimit()
+        h.playFilm(F2)
+        h.advance(50_000)
+        assertEquals(listOf(F1, F2), h.core.loads)
+        assertNull(h.player.error.value)
+    }
+
+    @Test
+    fun stoppingCancelsAPendingBusyRetry() {
+        h.playFilm(F1)
+        refuseOpenWithSessionLimit()
+        h.player.stop()
+        h.advance(50_000)
+        assertEquals(listOf(F1), h.core.loads)
+    }
+
+    @Test
+    fun fileLoadedWithoutPlaybackProgressDoesNotEarnBackTheBusyRetry() {
+        h.playFilm(F1)
+        refuseOpenWithSessionLimit()
+        h.advance(2_000)
+        assertEquals(listOf(F1, F1), h.core.loads)
+        // FILE_LOADED with valid tracks but still at position zero: opened, not played.
+        h.opened(positionSecs = 0, durationSecs = 3_600)
+
+        refuseOpenWithSessionLimit()
+        h.advance(30_000)
+        assertEquals(listOf(F1, F1), h.core.loads)
+        assertEquals(PlaybackFailure.AccountInUse, h.player.error.value)
+    }
+
+    @Test
+    fun reopeningAtTheResumePointDoesNotEarnBackTheBusyRetry() {
+        h.player.play(F1, isLive = false, startPositionMs = 600_000)
+        h.settle()
+        refuseOpenWithSessionLimit()
+        h.advance(2_000)
+        assertEquals(listOf(F1, F1), h.core.loads)
+        // The retry opens at 10:00, but merely reporting that resume point is not playback progress.
+        h.opened(positionSecs = 600, durationSecs = 3_600)
+
+        refuseOpenWithSessionLimit()
+        h.advance(30_000)
+        assertEquals(listOf(F1, F1), h.core.loads)
+        assertEquals(PlaybackFailure.AccountInUse, h.player.error.value)
+    }
+
+    @Test
+    fun aLoadedFilmEarnsBackTheBusyRetry() {
+        h.playFilm(F1)
+        refuseOpenWithSessionLimit()
+        h.advance(2_000)
+        assertEquals(listOf(F1, F1), h.core.loads)
+        h.opened(positionSecs = 20, durationSecs = 3600)
+
+        h.core.endFile(MpvEndFileReason.EOF)
+        h.advance(OwnTVPlayer.DECODER_RELEASE_MS)
+        assertEquals(listOf(F1, F1, F1), h.core.loads)
+        refuseOpenWithSessionLimit()
+        val loads = h.core.loads.size
+        h.advance(1_999)
+        assertEquals(loads, h.core.loads.size)
+        h.advance(1)
+        assertEquals(loads + 1, h.core.loads.size)
+    }
+
+    @Test
     fun filmMpvCannotOpenGoesToExoPlayer() {
         h.playFilm(F1)
         val first = h.core
@@ -541,6 +692,18 @@ class MpvEngineTest {
         assertTrue("and of the surface, for ExoPlayer", h.core.surfaceDetached)
         assertNull(h.player.error.value)
         assertFalse("the core is kept — it was not stuck", h.core.destroyed)
+    }
+
+    private fun refuseOpenWithSessionLimit() {
+        h.core.log("ffmpeg: http: HTTP error 458")
+        h.core.endFile(MpvEndFileReason.ERROR, -13)
+        h.settle()
+    }
+
+    private fun refuseMidStreamWithSessionLimit() {
+        h.core.log("ffmpeg: http: HTTP error 458")
+        h.core.endFile(MpvEndFileReason.EOF, 0)
+        h.settle()
     }
 
     private companion object {

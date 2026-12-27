@@ -23,12 +23,9 @@ internal object FilmNetwork {
     // treat a busy response as proof that a video decoder failed.
     const val SESSION_RELEASE_MS = 2_000L
 
-    fun retryBusy(used: Boolean, budget: Int): Boolean = !used && budget > 0
-
-    // A seek must retry the interrupted range, not prepare a new media item at byte zero.
-    // The loader cancels its delayed retry automatically if the user seeks again.
-    fun rangeRetryMs(errorCount: Int, budget: Int): Long? =
-        if (budget > 0 && errorCount == 1) SESSION_RELEASE_MS else null
+    /** Delay before the one busy retry, or null when retries are off or spent. */
+    fun busyRetryMs(attempt: Int, budget: Int): Long? =
+        if (attempt == 0 && budget > 0) SESSION_RELEASE_MS else null
 
     fun scrubDelayMs(repeated: Boolean, position: Long, buffered: Long, target: Long): Long = when {
         target in position..buffered -> 110L

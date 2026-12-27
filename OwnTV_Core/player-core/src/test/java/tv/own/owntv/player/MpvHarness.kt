@@ -49,11 +49,13 @@ internal class FakeMpvCore : MpvCore {
     override fun detachSurface() { surfaceDetached = true }
     /** Set to keep the next `stop` inside mpv (a core stuck in a network read) until it is counted down. */
     @Volatile var holdStop: java.util.concurrent.CountDownLatch? = null
+    @Volatile var onLoadfile: ((String) -> Unit)? = null
     private val logObservers = CopyOnWriteArrayList<MPVLib.LogObserver>()
 
     override fun command(cmd: Array<String>) {
         if (cmd.firstOrNull() == "stop") holdStop?.await()
         commands += cmd.toList()
+        if (cmd.firstOrNull() == "loadfile") cmd.getOrNull(1)?.let { onLoadfile?.invoke(it) }
     }
     override fun setOptionString(name: String, value: String): Int { props[name] = value; return 0 }
     override fun getPropertyInt(property: String): Int? = (props[property] as? Number)?.toInt()
@@ -97,7 +99,7 @@ internal class FakeMpvCore : MpvCore {
  * The real [OwnTVPlayer] on Robolectric, with [FakeMpvCore] cores. Time is Robolectric's paused main
  * looper: [advance] moves it, and with it every `delay` the player's main-thread coroutines wait on.
  */
-internal class MpvHarness(attachInitially: Boolean = true) {
+internal class MpvHarness(attachInitially: Boolean = true, httpClient: OkHttpClient = OkHttpClient()) {
     val app: Context = RuntimeEnvironment.getApplication()
     val cores = CopyOnWriteArrayList<FakeMpvCore>()
     val core: FakeMpvCore get() = cores.last()
@@ -133,7 +135,7 @@ internal class MpvHarness(attachInitially: Boolean = true) {
             context = app,
             settings = settings,
             connectivity = ConnectivityObserver(app),
-            streamingHttp = StreamingHttpClient(OkHttpClient()),
+            streamingHttp = StreamingHttpClient(httpClient),
             diagnostics = diagnostics,
             proxyHolder = ProxyConfigHolder(flowOf(ProxyConfig())),
             vodEngineStore = VodEngineStore(app, inert()),

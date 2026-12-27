@@ -34,6 +34,10 @@ internal class FilmRelay(
     private val path = "/${UUID.randomUUID()}.${origin.substringBefore('?').substringAfterLast('.').lowercase()}"
     private val server = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
     val url = "http://127.0.0.1:${server.localPort}$path"
+
+    init {
+        relayUrls += url
+    }
     private val maxConnections = connectionLimit.coerceIn(1, if (small) 2 else 4)
     private val worker = Executors.newFixedThreadPool((maxConnections - 1).coerceAtLeast(1)) { r -> Thread(r, "Film range").apply { isDaemon = true } }
     private val calls = ConcurrentHashMap.newKeySet<Call>()
@@ -74,7 +78,40 @@ internal class FilmRelay(
     private val slots = java.util.concurrent.Semaphore(maxConnections, true)
     @Volatile private var predictionCall: Call? = null
     @Volatile private var predictionTask: java.util.concurrent.Future<*>? = null
+    @Volatile private var preloadRun: java.util.concurrent.CompletableFuture<Boolean>? = null
+    @Volatile private var firstPreload: java.util.concurrent.CompletableFuture<Boolean>? = null
+    private val prewarmTasks = mutableSetOf<java.util.concurrent.CompletableFuture<Unit>>()
     @Volatile private var responseCode = 0
+
+    private var handedOff = false
+
+    private fun beginPrewarm(): java.util.concurrent.CompletableFuture<Unit>? {
+        val task = java.util.concurrent.CompletableFuture<Unit>()
+        val accepted = synchronized(lock) {
+            if (!handedOff) {
+                prewarmTasks += task
+                true
+            } else false
+        }
+        return if (accepted) task else null
+    }
+
+    private fun endPrewarm(task: java.util.concurrent.CompletableFuture<Unit>) {
+        task.complete(Unit)
+        synchronized(lock) { prewarmTasks -= task }
+    }
+
+    private fun prewarmInFlight() = synchronized(lock) { prewarmTasks.isNotEmpty() }
+
+    private fun awaitPrewarms() {
+        val tasks = synchronized(lock) { prewarmTasks.toList() }
+        tasks.forEach { runCatching { it.get() } }
+    }
+
+    private fun awaitFirstPreload() {
+        val task = synchronized(lock) { firstPreload }
+        if (task != null) runCatching { task.get() }
+    }
 
     /** Approximate variable-rate seeks only as a hint. The player's exact GET
      * remains authoritative and may read a subrange of this validated block. */
@@ -231,24 +268,61 @@ internal class FilmRelay(
 
     @Volatile private var trimmed = false
     /** A prepared prefix can be handed to the actual player without another origin GET. */
-    fun preload(): Boolean = runCatching {
-        fetch(epoch.get(), 0L, if (small) 256 * 1024 else 512 * 1024)
-        !bypass
-    }.getOrDefault(false)
+    fun preload(includeIndex: Boolean = false): Boolean {
+        FilmOpenTrace.event("relay preload start small=$small")
+        var owner = false
+        val completion = synchronized(lock) {
+            preloadRun ?: java.util.concurrent.CompletableFuture<Boolean>().also {
+                preloadRun = it
+                owner = true
+            }
+        }
+        val firstCompletion = synchronized(lock) {
+            firstPreload ?: java.util.concurrent.CompletableFuture<Boolean>().also { firstPreload = it }
+        }
+        val ready = if (!owner) runCatching { completion.get() }.getOrDefault(false) else runCatching {
+            val task = beginPrewarm()
+            if (task == null) false else try {
+                val firstReady = runCatching {
+                    fetch(epoch.get(), 0L, if (small) 256 * 1024 else 512 * 1024)
+                    !bypass
+                }.getOrDefault(false)
+                if (!firstCompletion.isDone) firstCompletion.complete(firstReady)
+                if (includeIndex && firstReady) preloadIndex()
+                firstReady
+            } finally {
+                endPrewarm(task)
+            }
+        }.getOrDefault(false)
+        if (owner) {
+            if (!firstCompletion.isDone) firstCompletion.complete(false)
+            if (!completion.isDone) completion.complete(ready)
+        }
+        FilmOpenTrace.event("relay preload ready=$ready bypass=$bypass")
+        return ready
+    }
 
     fun preloadIndex(): Boolean {
         val total = size
         if (!path.endsWith(".mp4") || total <= 2_097_152 || !parallel || trimmed || bypass) return false
-        val pos = total - minOf(total, 512L * 1024)
-        val needsIndex = synchronized(lock) {
-            val first = cached(0)?.second ?: return@synchronized false
-            !String(first, 0, minOf(first.size, 128 * 1024), Charsets.ISO_8859_1).contains("moov") &&
-                !containsCached(pos)
+        val task = beginPrewarm() ?: return false
+        try {
+            val pos = total - minOf(total, 512L * 1024)
+            FilmOpenTrace.event("relay preload-index candidate")
+            val needsIndex = synchronized(lock) {
+                val first = cached(0)?.second ?: return@synchronized false
+                !String(first, 0, minOf(first.size, 128 * 1024), Charsets.ISO_8859_1).contains("moov") &&
+                    !containsCached(pos)
+            }
+            val ready = needsIndex && runCatching {
+                fetch(epoch.get(), pos, (total - pos).toInt())
+                true
+            }.getOrDefault(false)
+            FilmOpenTrace.event("relay preload-index ready=$ready needed=$needsIndex")
+            return ready
+        } finally {
+            endPrewarm(task)
         }
-        return needsIndex && runCatching {
-            fetch(epoch.get(), pos, (total - pos).toInt())
-            true
-        }.getOrDefault(false)
     }
 
     private fun containsCached(pos: Long): Boolean =
@@ -287,6 +361,8 @@ internal class FilmRelay(
     }
 
     override fun close() {
+        relayUrls -= url
+        FilmOpenTrace.event("relay close calls=${calls.size} sockets=${sockets.size} bypass=$bypass")
         runCatching { server.close() }
         epoch.incrementAndGet()
         cancelCalls()
@@ -310,14 +386,23 @@ internal class FilmRelay(
         val start = range?.substringAfter("bytes=", "")?.substringBefore('-')?.toLongOrNull() ?: 0L
         val end = range?.substringAfter('-', "")?.toLongOrNull() ?: Long.MAX_VALUE
         if (start < 0 || start > Long.MAX_VALUE - 16L * 1024 * 1024 || end < start || range != null && !range.matches(Regex("bytes=[0-9]+-[0-9]*"))) return
+        var preservePrewarms = false
         val id = synchronized(lock) {
-            val next = epoch.incrementAndGet()
-            prediction.incrementAndGet()
-            predictionTask?.cancel(true)
-            active?.close()
-            active = peer
-            cancelCalls()
-            next
+            handedOff = true
+            if (prewarmTasks.isNotEmpty()) {
+                active?.close()
+                active = peer
+                preservePrewarms = true
+                epoch.get()
+            } else {
+                val next = epoch.incrementAndGet()
+                prediction.incrementAndGet()
+                predictionTask?.cancel(true)
+                active?.close()
+                active = peer
+                cancelCalls()
+                next
+            }
         }
         val output = peer.getOutputStream()
         var sent = false
@@ -335,11 +420,24 @@ internal class FilmRelay(
         try {
             if (bypass) throw IOException()
             var cursor = start
+            var waitedFirstPreload = false
             var index: java.util.concurrent.Future<ByteArray>? = null
             while (cursor <= last) {
                 current(id)
-                val cached = synchronized(lock) {
+                var cached = synchronized(lock) {
                     cached(cursor)
+                }
+                if (cached == null && preservePrewarms) {
+                    if (cursor == 0L && !waitedFirstPreload) {
+                        waitedFirstPreload = true
+                        awaitFirstPreload()
+                    } else {
+                        awaitPrewarms()
+                    }
+                    if (!prewarmInFlight()) preservePrewarms = false
+                    cached = synchronized(lock) {
+                        cached(cursor)
+                    }
                 }
                 val nominalWidth = if (!sent) 128 * 1024 else chunk
                 // A small finite extractor or seek request should not keep another
@@ -354,7 +452,7 @@ internal class FilmRelay(
                 }
                 val batchStart = System.nanoTime()
                 val batchCursor = cursor
-                val ahead = if (sent && index == null && cached == null && parallel) {
+                val ahead = if (sent && index == null && cached == null && parallel && !prewarmInFlight()) {
                     (1 until concurrency).mapNotNull { offset ->
                         val pos = cursor + width.toLong() * offset
                         if (pos <= last && pos < size) worker.submit<ByteArray> { fetch(id, pos, width) }
@@ -431,6 +529,7 @@ internal class FilmRelay(
         } catch (_: Exception) {
             if (!sent && epoch.get() == id && !server.isClosed && !identityChanged && !wholeStarted) {
                 bypass = true
+                FilmOpenTrace.event("relay bypass-direct")
                 output.write("HTTP/1.1 302 Found\r\nLocation: $origin\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
             }
         } finally {
@@ -504,11 +603,21 @@ internal class FilmRelay(
             calls.add(call)
         }
         val then = System.nanoTime()
+        val stage = when {
+            predictionId != null -> "predict"
+            pos == 0L -> "first"
+            tag != null && size > 0 && pos > size - 1024 * 1024 -> "tail"
+            else -> "range"
+        }
+        val trace = FilmOpenTrace.open("relay", stage, detail="widthKb=${width / 1024}")
         try {
-            call.execute().use { response ->
+            call.execute().use { wire ->
+                FilmOpenTrace.headers(trace, wire)
+                val response = FilmOpenTrace.wrap(wire, trace)
                 responseCode = response.code
                 current(id)
                 if (LiveStreamQuirks.isSessionLimit(response.code)) {
+                    FilmOpenTrace.event("r${trace.id} relay session-refused code=${response.code}")
                     LiveStreamQuirks.rememberSessionLimit(origin)
                     parallel = false
                     directOnly()
@@ -626,6 +735,7 @@ internal class FilmRelay(
                 return block
             }
         } finally {
+            FilmOpenTrace.failed(trace, "end")
             calls.remove(call)
             if (predictionId != null) synchronized(lock) { if (predictionCall === call) predictionCall = null }
         }
@@ -635,7 +745,10 @@ internal class FilmRelay(
         const val DEFAULT_DISK_CACHE_MB = 2048
         const val MAX_DISK_CACHE_MB = 4096
         val diskCacheChoicesMb = listOf(0, 256, 512, 1024, DEFAULT_DISK_CACHE_MB, MAX_DISK_CACHE_MB)
+        private val relayUrls = ConcurrentHashMap.newKeySet<String>()
         private val cleanedRoots = ConcurrentHashMap.newKeySet<String>()
+
+        fun isRelayUrl(url: String): Boolean = url in relayUrls
         private val diskCleanup = Executors.newSingleThreadExecutor { task ->
             Thread(task, "Film cache cleanup").apply { isDaemon = true }
         }

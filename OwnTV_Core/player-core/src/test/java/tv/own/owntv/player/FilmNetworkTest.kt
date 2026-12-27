@@ -18,10 +18,10 @@ class FilmNetworkTest {
     }
 
     @Test
-    fun `busy sessions get one delay and respect disabled retries`() {
-        assertEquals(true, FilmNetwork.retryBusy(false, 1))
-        assertEquals(false, FilmNetwork.retryBusy(true, 5))
-        assertEquals(false, FilmNetwork.retryBusy(false, 0))
+    fun `busy sessions get one short retry and respect disabled retries`() {
+        assertEquals(2_000L, FilmNetwork.busyRetryMs(0, budget = 1))
+        assertNull(FilmNetwork.busyRetryMs(1, budget = 10))
+        assertNull(FilmNetwork.busyRetryMs(0, budget = 0))
         assertEquals(2000L, FilmNetwork.handoffDelay(true))
         assertEquals(OwnTVPlayer.DECODER_RELEASE_MS, FilmNetwork.handoffDelay(false))
     }
@@ -32,9 +32,6 @@ class FilmNetworkTest {
         assertEquals(250L, FilmNetwork.scrubDelayMs(false, 0, 80_000, 290_123))
         assertEquals(1050L, FilmNetwork.scrubDelayMs(true, 290_123, 320_000, 625_718))
         assertEquals(1050L, FilmNetwork.scrubDelayMs(true, 290_123, 320_000, 90_000))
-        assertEquals(2000L, FilmNetwork.rangeRetryMs(1, 1))
-        assertNull(FilmNetwork.rangeRetryMs(2, 1))
-        assertNull(FilmNetwork.rangeRetryMs(1, 0))
     }
 
     @Test

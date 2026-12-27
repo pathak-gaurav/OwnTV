@@ -47,6 +47,12 @@ internal class FilmResponse(url: String) {
             target?.encodedPath?.substringAfterLast('.')?.lowercase() in setOf("mp4", "mkv", "webm") &&
             (target?.isHttps != true || final.url.isHttps)) {
             route = Route(final, length, response.header("ETag"))
+            FilmOpenTrace.event("probe redirect-route accepted")
+        } else {
+            FilmOpenTrace.event(
+                "probe inspect code=${response.code} rejected=$rejected manifest=${manifest != null} " +
+                    "redirect=${response.priorResponse != null} route=false",
+            )
         }
     }
 
@@ -55,22 +61,34 @@ internal class FilmResponse(url: String) {
         val range = request.header("Range") ?: return fetch(request)
         val start = range.removePrefix("bytes=").substringBefore('-').toLongOrNull()
         if (request.url != target || request.method != "GET" || start == null || start !in 1 until active.length ||
-            request.headers.names().any { it.lowercase() !in safeHeaders }) return fetch(request)
+            request.headers.names().any { it.lowercase() !in safeHeaders }) {
+            FilmOpenTrace.event("probe range route-unused valid=${start != null}")
+            return fetch(request)
+        }
         // Never forward provider-specific credentials or copy cookies from an earlier response.
         val redirected = request.newBuilder().url(active.request.url).build()
+        FilmOpenTrace.event("probe range redirected")
         val response = try {
             fetch(redirected)
         } catch (e: java.io.IOException) {
+            FilmOpenTrace.event("probe range redirected io-error")
             route = null
             throw e
         }
         val contentRange = response.header("Content-Range")
         if (response.code == 206 && contentRange?.startsWith("bytes $start-") == true &&
             contentRange.substringAfterLast('/').toLongOrNull() == active.length &&
-            (active.tag == null || active.tag == response.header("ETag"))) return response
+            (active.tag == null || active.tag == response.header("ETag"))) {
+            FilmOpenTrace.event("probe range redirected accepted")
+            return response
+        }
         route = null
         // Let the loader back off on a busy session. Never race it with another GET.
-        if (LiveStreamQuirks.isSessionLimit(response.code)) return response
+        if (LiveStreamQuirks.isSessionLimit(response.code)) {
+            FilmOpenTrace.event("probe range redirected session-refused code=${response.code}")
+            return response
+        }
+        FilmOpenTrace.event("probe range redirected rejected code=${response.code}; retrying-original")
         response.close()
         return fetch(request)
     }

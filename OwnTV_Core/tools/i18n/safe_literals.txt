@@ -6851,9 +6851,10 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	Invalid movie response
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	MPEG-2
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	MPEG-4
-1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	Range
+3	protocol	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	Range
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	User-Agent
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	VP9
+1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	after-seek
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	ass
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	audio mode: video track ${if (disabled) "off" else "back on"}
 1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	audio track -> id=$id lang=${f?.language}
@@ -6862,14 +6863,25 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	av01
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	avc
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	back on
+1	protocol	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	bytes=0-
 1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	codec=${f?.sampleMimeType} ch=${f?.channelCount} rate=${f?.sampleRate}
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	device
+1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	exo
+1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	exo error code=${error.errorCodeName} http=${PlayerErrors.httpStatusOf(error) ?: -1}
+1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	exo first-frame t=${traceElapsedMs()}ms
+1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	exo ready t=${traceElapsedMs()}ms firstFrame=$firstFrameSeen
+1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	exo reopen-wait ms=$waitMs
+1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	exo start fallback=$fallback archive=$isArchive probe=${filmProbe != null}
+1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	exo stop keepIdle=$keepIdle firstFrame=$firstFrameSeen
+1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	exo tracks t=${traceElapsedMs()}ms groups=${tracks.groups.size}
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	exo/vod: $reason
 1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	film_buffer max=${maxBufferMs}ms bytes=$builtTargetBytes bitrateHint=${lastFilmBitrateBps ?: -1} heapClassMb=$heapClassMb
 3	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	hardware
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	hevc
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	http://
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	https://
+1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	initial
+1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	io
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	kind unknown
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	mp4v-es
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	mpeg2
@@ -6877,8 +6889,16 @@
 1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	no text track matches the picked subtitle (index=$pendingSubTypeIndex lang=$pendingSubLang) — leaving subtitles off
 1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	no video track in this file — audio-only, no-video watchdog disarmed
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	off
+1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	open
 1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	passthrough audio: re-priming the output after the track change
+1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	phase=${if (!firstFrameSeen) "open" else if (seekedThisItem) "after-seek" else "playback"}
+1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	playback
+1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	r${staged.traceId} exo-consume-focus
+1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	range
+1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	range-zero
 1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	rebuilding ExoPlayer for ${if (softwarePreferred) "software" else "hardware"} decode, ${if (wantStereo) "stereo" else "device"} audio
+1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	relayed=$traceRelayed probeRejected=${filmProbe?.rejected == true} t=${traceElapsedMs()}ms
+1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	resume=${positionMs > 0} staged=${opening != null}
 3	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	software
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	software rescue: ${error.errorCodeName} on the hardware decoder, restarting in software decode
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	software rescue: no frame on the hardware decoder, restarting in software decode
@@ -6922,6 +6942,18 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmFormat.kt	mp4a
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmFormat.kt	true-hd
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmFormat.kt	truehd
+2	empty	player-core/src/main/java/tv/own/owntv/player/FilmOpenTrace.kt	\0
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmOpenTrace.kt	$detail
+1	technical	player-core/src/main/java/tv/own/owntv/player/FilmOpenTrace.kt	close-after-eof
+1	technical	player-core/src/main/java/tv/own/owntv/player/FilmOpenTrace.kt	close-early
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmOpenTrace.kt	filmtrace $message
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmOpenTrace.kt	length=${response.body.contentLength()} t=${handle.elapsedMs()}ms active=${active.get()}
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmOpenTrace.kt	r${handle.id} close outcome=$outcome bytes=${handle.bytes.get()} eof=${handle.eof.get()}
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmOpenTrace.kt	r${handle.id} eof bytes=${handle.bytes.get()} t=${handle.elapsedMs()}ms active=${active.get()}
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmOpenTrace.kt	r${handle.id} first-byte t=${handle.elapsedMs()}ms active=${active.get()}
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmOpenTrace.kt	r${handle.id} headers code=${response.code} redirect=${response.priorResponse != null}
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmOpenTrace.kt	r${handle.id} open kind=$kind stage=$stage active=$total ${kind}Active=$kindCount
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmOpenTrace.kt	t=${handle.elapsedMs()}ms active=$total ${handle.kind}Active=$kindCount
 5	technical	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	\0
 1	performance	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	${it.limit}x HTTP | ${it.speedMbps.toInt()} Mbps | ${it.cacheHits} hits | HTTP ${it.httpStatus}
 2	file-path	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	.mp4
@@ -6952,8 +6984,10 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	bytes=
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	bytes=$pos-$last
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	bytes=[0-9]+-[0-9]*
+1	technical	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	end
 1	file-path	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	film-
 1	file-path	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	film-${UUID.randomUUID()}
+1	technical	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	first
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	free
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	ftyp
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	http://127.0.0.1:${server.localPort}$path
@@ -6962,9 +6996,21 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	mkv
 3	protocol	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	moov
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	mp4
+1	technical	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	predict
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	r${trace.id} relay session-refused code=${response.code}
+1	technical	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	range
+1	technical	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	relay
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	relay bypass-direct
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	relay close calls=${calls.size} sockets=${sockets.size} bypass=$bypass
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	relay preload ready=$ready bypass=$bypass
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	relay preload start small=$small
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	relay preload-index candidate
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	relay preload-index ready=$ready needed=$needsIndex
+1	technical	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	tail
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	text/
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	webm
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	wide
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmRelay.kt	widthKb=${width / 1024}
 1	protocol	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	#EXTM3U
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	<!doctype html
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	<?xml
@@ -6987,7 +7033,16 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	icy-metadata
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	mkv
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	mp4
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	probe inspect code=${response.code} rejected=$rejected manifest=${manifest != null}
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	probe range redirected
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	probe range redirected accepted
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	probe range redirected io-error
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	probe range redirected rejected code=${response.code}; retrying-original
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	probe range redirected session-refused code=${response.code}
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	probe range route-unused valid=${start != null}
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	probe redirect-route accepted
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	range
+1	log	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	redirect=${response.priorResponse != null} route=false
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	text/html
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	user-agent
 1	technical	player-core/src/main/java/tv/own/owntv/player/FilmResponse.kt	webm
@@ -6997,7 +7052,17 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/FocusedFilm.kt	Accept-Encoding
 1	technical	player-core/src/main/java/tv/own/owntv/player/FocusedFilm.kt	Icy-MetaData
 2	technical	player-core/src/main/java/tv/own/owntv/player/FocusedFilm.kt	User-Agent
+1	technical	player-core/src/main/java/tv/own/owntv/player/FocusedFilm.kt	empty
+1	technical	player-core/src/main/java/tv/own/owntv/player/FocusedFilm.kt	focus
+1	technical	player-core/src/main/java/tv/own/owntv/player/FocusedFilm.kt	hit
 1	technical	player-core/src/main/java/tv/own/owntv/player/FocusedFilm.kt	identity
+1	technical	player-core/src/main/java/tv/own/owntv/player/FocusedFilm.kt	initial
+1	technical	player-core/src/main/java/tv/own/owntv/player/FocusedFilm.kt	io
+1	log	player-core/src/main/java/tv/own/owntv/player/FocusedFilm.kt	r${trace.id} focus-close
+1	log	player-core/src/main/java/tv/own/owntv/player/FocusedFilm.kt	r${trace.id} focus-take ${if (taken != null) "hit" else "empty"} waitMs=$waitMs
+1	log	player-core/src/main/java/tv/own/owntv/player/FocusedFilm.kt	r${trace.id} focus-take interrupted
+1	log	player-core/src/main/java/tv/own/owntv/player/FocusedFilm.kt	r${trace.id} focus-take miss compatible=$compatible
+1	log	player-core/src/main/java/tv/own/owntv/player/FocusedFilm.kt	r${trace.id} focus-take timeout
 1	log	player-core/src/main/java/tv/own/owntv/player/HeroPreviewEngine.kt	Hero preview error: ${error.errorCodeName}
 1	log	player-core/src/main/java/tv/own/owntv/player/HeroPreviewEngine.kt	Hero preview play failed for ${HttpClient.redactUrl(url)}
 1	log	player-core/src/main/java/tv/own/owntv/player/HeroPreviewEngine.kt	Hero preview produced no frame in ${NO_FRAME_TIMEOUT_MS}ms — falling back to the poster
@@ -7514,6 +7579,7 @@
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD terminally failed on mpv ($mpvError) — falling back to ExoPlayer
 1	regex	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	[a-z0-9_]+
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	absolute
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	active=$hasActiveStream eligibleNext=$eligibleNext single=${LiveStreamQuirks.isSingleSession(url)}
 4	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	af
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	af=${getPropertyString("af").orEmpty().ifEmpty { "none" }}
 2	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	aid
@@ -7550,6 +7616,8 @@
 2	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	av1
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	avc
 1	regex	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	both surface and native_window are null
+1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	bypass
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	bypass=${relay.bypass}
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	c2.android
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	cache
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	cache-pause-initial
@@ -7563,6 +7631,7 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	clip
 9	protocol	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	container-fps
 1	regex	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	could not initialize video chain
+1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	created
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	curl-enabled
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	custom
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	cycle
@@ -7593,6 +7662,7 @@
 2	preference-key	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	disk_cache_mb
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	display timing: mpv display-fps=${getPropertyString("display-fps")}
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	display-fps
+1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	dns
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	drops=${m.getPropertyString("frame-drop-count")}
 2	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	duration
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	dvb_subtitle
@@ -7612,9 +7682,11 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	estimated-display-fps
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	estimated-display-fps=${getPropertyString("estimated-display-fps")}
 4	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	estimated-vf-fps
+2	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	exo
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	exo primary vod
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	exo vod fallback
 2	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	exoplayer
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	expecting=${load.expectingPlayback} video=${load.firstVideoAt > 0}
 1	regex	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	failed to open|opening failed|could not open|loading failed|was aborted|finished playback
 1	preference-key	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	fallback:native
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	false
@@ -7629,6 +7701,7 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	film_options
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	film_routes
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	flatten-editions
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	focusStaged=${pendingOpening != null} limit=$filmConnectionLimit
 5	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	force-window
 4	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	frame-drop-count
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	frame-drops=${getPropertyString("frame-drop-count")}
@@ -7671,6 +7744,7 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	invalid video timestamp|non-monotonic|desynchroni
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	keepaspect
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	level=$level $safe
+1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	limit
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	live died mid-play — reconnect attempt ${item.liveStallReconnects}/$MAX_LIVE_RECONNECTS
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	live died mid-play — reconnect budget exhausted after $MAX_LIVE_RECONNECTS attempts, surfacing error
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	live eof check
@@ -7701,7 +7775,7 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpeg2
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpeg2video
 2	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpeg4
-6	protocol	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv
+8	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv $line
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv $why — reopening with tolerant demuxing (discardcorrupt/genpts/ignore_err)
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv call failed: $it
@@ -7736,7 +7810,7 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no-video (mpv, Live) — audio progressing but no video frame after ~${elapsedMs}ms
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no-video (mpv, Live) — reconnect attempt ${item.liveStallReconnects}/$MAX_LIVE_RECONNECTS
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no-video (mpv, Live) — reconnect budget exhausted, surfacing error
-3	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	none
+4	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	none
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	nonref
 6	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	null
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	off
@@ -7744,6 +7818,16 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	on2 vp8
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	output audio delay: $ms ms, engine total ${_audioDelayMs.value + ms} ms
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	owntv-mpv-destroy
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	p$currentFilmPlayback exo terminal failure=$exoError
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	p$currentFilmPlayback first-progress afterPlayMs=$firstPictureMs engine=${if (exoActive) "exo" else "mpv"}
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	p$currentFilmPlayback mpv busy fileLoaded=${load.fileLoaded} expecting=${load.expectingPlayback}
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	p$currentFilmPlayback mpv file-loaded tLoadMs=${load.fileLoadedAt - load.loadStartTime}
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	p$currentFilmPlayback mpv first-error http=${httpStatusOf(safe) ?: -1}
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	p$currentFilmPlayback mpv start tLoadMs=${android.os.SystemClock.elapsedRealtime() - load.loadStartTime}
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	p$currentFilmPlayback mpv terminal failure=$mpvError stuck=$mpvStuck fileLoaded=${load.fileLoaded}
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	p$currentFilmPlayback play engine=${if (startOnExo) "exo" else "mpv"} reset=$resetRetries
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	p$currentFilmPlayback transport relayed=$useRelay relayMatches=${relay.matches(url, effectiveUserAgent(url))}
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	p$currentFilmPlayback transport relayed=false relay=none
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	panel answered HTTP 458; this panel is now opened one stream at a time
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	panscan
 2	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	parallel
@@ -7763,6 +7847,11 @@
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	playback stats: container-fps=${getPropertyString("container-fps")}
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	pq
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	prefer SDR: ${ids.size} of ${bitrates.size} variants are SDR
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	prepared discard ready=$preparedReady tracks=${preparedTracks != null}
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	prepared take-hit tracks=${preparedTracks != null}
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	prepared take-miss reason=$miss ready=$preparedReady
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	prepared warm-reuse
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	pressToLoadMs=${android.os.SystemClock.elapsedRealtime() - requestedAtMs}
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	profile
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	queue item resolve failed: ${e.message}
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	quit
@@ -7771,9 +7860,14 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	reconnect_at_eof=1,reconnect_on_http_error=[5xx,458],reconnect_max_retries=3
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	redirect
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	relative
+1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	relay
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	relay create connections=$connections small=${budget.lowSpec}
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	relay=${if (filmRelay == null) "none" else if (filmRelay?.bypass == true) "bypass" else "created"}
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	release wait done in ${android.os.SystemClock.elapsedRealtime() - startedAt}ms released=$released
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	replace
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	replacement loadfile
+1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	request
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	retryUsed=${item.sessionBusyRetries}
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	rgba8
 2	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	s16
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	sans-serif
@@ -7781,6 +7875,7 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	seek
 2	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	seeking
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	select
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	session=${isSessionLimitRefusal(safe)} fileLoaded=${load.fileLoaded}
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	setSurfaceSize
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	setZoomMode: mode=$mode direct=${_directRender.value} aspect=${_videoAspect.value} live=$isLiveContent
 9	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	sid
@@ -7823,6 +7918,7 @@
 4	protocol	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	track-list/$i/type
 4	protocol	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	track-list/count
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	trimmed probe found no audio — re-probing fully
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	trimmed=$cacheTrimmed limit=$limit keyed=${key != null}
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	ua=${if (currentUserAgent.isNullOrBlank()) "default" else "custom"}
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	ua_$it
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	ua_$source
@@ -7869,6 +7965,15 @@
 2	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	vp9
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	vsync-jitter
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	vsync-jitter=${getPropertyString("vsync-jitter")}
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	warm focus-cancel
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	warm-catalog focus-reuse
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	warm-catalog path=dns reason=single-slot
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	warm-catalog path=focus-open selected=$selected
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	warm-catalog path=warmFilm exo=$exo
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	warm-catalog path=warmFilm reason=no-key
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	warm-catalog selected=$selected active=$hasActiveStream
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	warm-film enter limit=$connectionLimit next=$forNextEpisode
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	warm-film path=${if (relayWarm) "relay" else "dns"} limit=$limit next=$forNextEpisode
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	watchdog MOOV-AT-END but decoder failed ('$decoderErr')
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	watchdog MOOV-AT-END — FILE_LOADED but no bitrate/height after ${elapsed}ms, aborting (server lacks Range support)
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	watchdog T_DECODE — FILE_LOADED but no frame after ${elapsed}ms, HARD-RESETTING mpv

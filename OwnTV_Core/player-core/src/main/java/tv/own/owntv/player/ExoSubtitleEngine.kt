@@ -14,6 +14,8 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -125,6 +127,9 @@ class ExoSubtitleEngine(
     // video, so if ExoPlayer never renders a frame (a format/decoder combo mpv handled fine but this
     // renderer can't), fall back rather than leaving the user on audio with a blank screen.
     private var firstFrameSeen = false
+    private var traceStartNanos = 0L
+    private var traceTracksLogged = false
+    private var traceReadyLogged = false
     private var candidateDecoder: String? = null
     private val successfulVideoDecoders = android.util.LruCache<String, String>(16)
 
@@ -292,8 +297,10 @@ class ExoSubtitleEngine(
         override fun onPlaybackStateChanged(playbackState: Int) {
             callbacks.onBuffering(playbackState == Player.STATE_BUFFERING)
             if (playbackState == Player.STATE_READY) {
-                // A successful opening must not spend recovery for a later seek.
-                sessionRetried = false
+                if (!traceReadyLogged) {
+                    traceReadyLogged = true
+                    FilmOpenTrace.event("exo ready t=${traceElapsedMs()}ms firstFrame=$firstFrameSeen")
+                }
                 emitPositionDuration()
                 if (!readyForVideo && !firstFrameSeen && hasVideoTrack && !audioOnly && !isArchiveItem) {
                     readyForVideo = true
@@ -321,6 +328,7 @@ class ExoSubtitleEngine(
         }
 
         override fun onRenderedFirstFrame() {
+            if (!firstFrameSeen) FilmOpenTrace.event("exo first-frame t=${traceElapsedMs()}ms")
             firstFrameSeen = true
             if (!softwarePreferred && !isArchiveItem) {
                 val decoder = candidateDecoder
@@ -337,6 +345,10 @@ class ExoSubtitleEngine(
         }
 
         override fun onTracksChanged(tracks: Tracks) {
+            if (!traceTracksLogged) {
+                traceTracksLogged = true
+                FilmOpenTrace.event("exo tracks t=${traceElapsedMs()}ms groups=${tracks.groups.size}")
+            }
             if (reportUndecodableAudio(tracks)) return
             updateVideoTrackPresence(tracks)
             rebuildAudioTracks(tracks)
@@ -352,6 +364,12 @@ class ExoSubtitleEngine(
         override fun onPlayerError(error: PlaybackException) {
             noVideoWatchdog.disarm()
             android.util.Log.w(TAG, "ExoPlayer error: ${error.errorCodeName}", error)
+            val traceRelayed = directUrl != null && directUrl != currentUrl
+            FilmOpenTrace.event(
+                "exo error code=${error.errorCodeName} http=${PlayerErrors.httpStatusOf(error) ?: -1} " +
+                    "phase=${if (!firstFrameSeen) "open" else if (seekedThisItem) "after-seek" else "playback"} " +
+                    "relayed=$traceRelayed probeRejected=${filmProbe?.rejected == true} t=${traceElapsedMs()}ms",
+            )
             // A decode-class failure gets this engine's software rung before playback leaves it. The
             // old behaviour handed EVERY Exo error straight to mpv, so a file the software decoder
             // could play was thrown at the other engine to discover that — the ladder is now
@@ -374,14 +392,18 @@ class ExoSubtitleEngine(
             val status = PlayerErrors.httpStatusOf(error)
             if (status != null && LiveStreamQuirks.isSessionLimit(status)) {
                 (directUrl ?: url)?.let { LiveStreamQuirks.rememberSessionLimit(it) }
-                if (!isArchiveItem && drmConfig == null && fallbackMode && p != null && url != null) {
+                if (!isArchiveItem && drmConfig == null && p != null && url != null) {
                     if (relayed) onDirectRetry?.invoke()
+                    releaseProviderConnections?.invoke()
+                    opening?.close()
+                    opening = null
                     streamingHttp.evictAll()
-                    if (!FilmNetwork.retryBusy(sessionRetried, filmReconnects)) {
+                    val delayMs = FilmNetwork.busyRetryMs(sessionBusyRetries.get(), filmReconnects)
+                    if (delayMs == null) {
                         callbacks.onError(PlaybackFailure.AccountInUse)
                         return
                     }
-                    sessionRetried = true
+                    sessionBusyRetries.incrementAndGet()
                     val retryUrl = directUrl ?: url
                     currentUrl = retryUrl
                     callbacks.onBuffering(true)
@@ -392,12 +414,15 @@ class ExoSubtitleEngine(
                     val retry = Runnable {
                         if (player !== p || currentUrl != retryUrl) return@Runnable
                         pendingSessionRetry = null
+                        releaseProviderConnections?.invoke()
+                        streamingHttp.evictAll()
+                        busyProgressFloorMs = resume.coerceAtLeast(0L)
                         if (!resumeInPlace) p.setMediaItem(buildMediaItem(retryUrl), resume.coerceAtLeast(0L))
                         armOpeningDeadline()
                         p.prepare()
                     }
                     pendingSessionRetry = retry
-                    mainHandler.postDelayed(retry, FilmNetwork.SESSION_RELEASE_MS)
+                    mainHandler.postDelayed(retry, delayMs)
                     return
                 }
             }
@@ -496,6 +521,9 @@ class ExoSubtitleEngine(
         subtitleApplied = false
         cancelSessionRetry()
         firstFrameSeen = false
+        traceStartNanos = System.nanoTime()
+        traceTracksLogged = false
+        traceReadyLogged = false
         candidateDecoder = null
         hasVideoTrack = true
         undecodableAudioReported = false
@@ -506,6 +534,7 @@ class ExoSubtitleEngine(
         fpsItem++; ptsRate.reset(); measuredFpsReported.set(false)
         throughputTracker.resetPassive()
         itemStartPosMs = positionMs.coerceAtLeast(0)
+        busyProgressFloorMs = itemStartPosMs
         seekedThisItem = false
         audioWatchdog.reset()
         armOpeningDeadline()
@@ -514,6 +543,10 @@ class ExoSubtitleEngine(
         // data source from it, so a changed UA/header set takes effect without rebuilding the player.
         retryAsBrowser = false
         filmProbe = if (!isArchive && drmConfig == null && manifestType == null) FilmResponse(url) else null
+        FilmOpenTrace.event(
+            "exo start fallback=$fallback archive=$isArchive probe=${filmProbe != null} " +
+                "resume=${positionMs > 0} staged=${opening != null}",
+        )
         applyRequestHeaders()
 
         currentUrl = url
@@ -715,12 +748,14 @@ class ExoSubtitleEngine(
         get() = player?.videoFormat?.let { "${it.sampleMimeType} ${it.width}x${it.height}" }.orEmpty()
     var directUrl: String? = null
     var onDirectRetry: (() -> Unit)? = null
+    var releaseProviderConnections: (() -> Unit)? = null
     var retryAsBrowser = false
         private set
     @Volatile var memoryTrimmed = false
     var learnedIdentity = false
     var forgetIdentity: (() -> Unit)? = null
     private var httpFactory: OkHttpDataSource.Factory? = null
+    private val streamReopenPacer = StreamReopenPacer()
 
     private fun applyRequestHeaders() {
         val factory = httpFactory ?: return
@@ -748,6 +783,9 @@ class ExoSubtitleEngine(
     /** Where the current item started, so the passive byte count can be read as media bitrate. */
     private var itemStartPosMs = 0L
 
+    /** Position this load must pass before a spent busy retry is earned back. */
+    private var busyProgressFloorMs = 0L
+
     /** A seek happened during the current item, so its passive byte count no longer measures its bitrate. */
     private var seekedThisItem = false
 
@@ -767,6 +805,8 @@ class ExoSubtitleEngine(
      * manifest) is exact; files that declare none fall back to the passive count — network bytes over the
      * media they bought — which never touches the stream-info overlay's own counter.
      */
+    private fun traceElapsedMs(): Long = if (traceStartNanos == 0L) 0L else (System.nanoTime() - traceStartNanos) / 1_000_000
+
     private fun rememberFilmBitrate() {
         val p = player ?: return
         // Format.NO_VALUE is -1, so "> 0" drops both "not declared" and nonsense.
@@ -811,14 +851,32 @@ class ExoSubtitleEngine(
             val probe = filmProbe
             val request = chain.request()
             val staged = if (probe?.matches(request) == true) opening else null
-            val response = staged?.take(request) ?: run {
+            fun stageOf(candidate: okhttp3.Request): String = when {
+                candidate.header("Range") == null -> "initial"
+                candidate.header("Range") == "bytes=0-" -> "range-zero"
+                else -> "range"
+            }
+            fun tracedProceed(candidate: okhttp3.Request): okhttp3.Response {
+                val trace = FilmOpenTrace.open("exo", stageOf(candidate))
+                return try {
+                    val wire = chain.proceed(candidate)
+                    FilmOpenTrace.headers(trace, wire)
+                    FilmOpenTrace.wrap(wire, trace)
+                } catch (e: Exception) {
+                    FilmOpenTrace.failed(trace, "io")
+                    throw e
+                }
+            }
+            val response = staged?.take(request)?.also {
+                FilmOpenTrace.event("r${staged.traceId} exo-consume-focus")
+            } ?: run {
                 if (staged != null && opening === staged) {
                     staged.close()
                     opening = null
                 }
                 if (probe != null && allowBrowserRetry && httpHeaders.isEmpty() && request.header("Range") != null)
-                    probe.range(request) { chain.proceed(it) }
-                else chain.proceed(request)
+                    probe.range(request) { tracedProceed(it) }
+                else tracedProceed(request)
             }
             if (probe != null && probe.matches(request) && response.isSuccessful) {
                 try {
@@ -837,7 +895,8 @@ class ExoSubtitleEngine(
             .setTransferListener(throughputTracker)
         httpFactory = http
         applyRequestHeaders()
-        val dataSource = androidx.media3.datasource.DefaultDataSource.Factory(context, http)
+        val pacedHttp = DataSource.Factory { PacedDataSource(http.createDataSource(), streamReopenPacer) }
+        val dataSource = androidx.media3.datasource.DefaultDataSource.Factory(context, pacedHttp)
         // Match mpv's buffering depth so stability doesn't drop after the handoff (Dev refinement #3).
         // The film buffer the user chose, or the tier's. The byte target below follows the same
         // choice (see [filmTargetBytes]); Auto reserves more forward bytes within the
@@ -905,16 +964,11 @@ class ExoSubtitleEngine(
                         override fun getRetryDelayMsFor(
                             info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo,
                         ): Long {
-                            // Retry a range on its existing loader before rebuilding any source.
+                            // A busy range is retried by the engine, not inside the loader too:
+                            // two nested waits double the request storm against a panel already
+                            // saying the account is busy.
                             val code = PlayerErrors.httpStatusOf(info.exception)
-                            if (code == 458 || code == 460) {
-                                val spec = (info.exception as? androidx.media3.datasource.HttpDataSource.HttpDataSourceException)
-                                    ?.dataSpec ?: info.loadEventInfo.dataSpec
-                                if (spec.position > 0 && filmProbe?.isMovie(spec.uri.toString()) == true) {
-                                    streamingHttp.evictAll()
-                                    return FilmNetwork.rangeRetryMs(info.errorCount, filmReconnects)
-                                        ?: androidx.media3.common.C.TIME_UNSET
-                                }
+                            if (code != null && LiveStreamQuirks.isSessionLimit(code)) {
                                 return androidx.media3.common.C.TIME_UNSET
                             }
                             return super.getRetryDelayMsFor(info)
@@ -1102,6 +1156,7 @@ class ExoSubtitleEngine(
     /** Called on the player's 1 s tick by [OwnTVPlayer] while active, so the HUD scrubber advances. */
     fun emitPositionDuration() {
         val p = player ?: return
+        if (p.currentPosition > busyProgressFloorMs) sessionBusyRetries.set(0)
         val dur = p.duration.let { if (it == C.TIME_UNSET) 0L else it }
         callbacks.onPositionDuration(p.currentPosition.coerceAtLeast(0), dur.coerceAtLeast(0), p.bufferedPosition.coerceAtLeast(0))
         // The audio-output safety net rides the tick that is already running. On a hit the whole session
@@ -1142,14 +1197,14 @@ class ExoSubtitleEngine(
     /** Settings → Reconnect attempts, pushed in by [OwnTVPlayer]; read at each drop. */
     @Volatile var filmReconnects: Int = 1
 
-    /** In-place reopens this item has used, and the position of the last — reset on every [start]. */
-    private var sessionRetried = false
+    /** Busy-session retries this item has used — reset on every [start] and after real playback progress. */
+    private val sessionBusyRetries = java.util.concurrent.atomic.AtomicInteger()
     private var pendingSessionRetry: Runnable? = null
 
     private fun cancelSessionRetry() {
         pendingSessionRetry?.let { mainHandler.removeCallbacks(it) }
         pendingSessionRetry = null
-        sessionRetried = false
+        sessionBusyRetries.set(0)
     }
 
     private var reconnectsUsed = 0
@@ -1502,6 +1557,7 @@ class ExoSubtitleEngine(
     /** Release media, decoder and audio resources. For adjacent Exo movies
      * the empty player may be reused if its renderer/network settings still match. */
     fun stop(keepIdle: Boolean = false) {
+        FilmOpenTrace.event("exo stop keepIdle=$keepIdle firstFrame=$firstFrameSeen")
         opening?.close()
         opening = null
         cancelSessionRetry()
@@ -1527,6 +1583,7 @@ class ExoSubtitleEngine(
         filmProbe = null
         directUrl = null
         onDirectRetry = null
+        releaseProviderConnections = null
         forgetIdentity = null
         externalSubs.clear()
         pendingExternalLabel = null
@@ -1543,6 +1600,57 @@ class ExoSubtitleEngine(
 
     fun release() = stop()
 
+    /** Progressive MP4 extraction closes one stream and immediately reopens the same URL at
+     *  the moov/seek offset. Xtream-style single-session panels can still be counting that socket
+     *  a few milliseconds later, even when the finite moov response was read to its end. Pace only
+     *  a reopening of the URL that just closed; different adaptive/HLS object URLs are unaffected. */
+    private class StreamReopenPacer {
+        private val closedAtNanos = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+        fun beforeOpen(url: String) {
+            val closed = closedAtNanos[url] ?: return
+            val waitMs = REOPEN_AFTER_CLOSE_MS - (System.nanoTime() - closed) / 1_000_000
+            if (waitMs <= 0) return
+            FilmOpenTrace.event("exo reopen-wait ms=$waitMs")
+            try {
+                Thread.sleep(waitMs)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw java.io.InterruptedIOException()
+            }
+        }
+
+        fun closed(url: String) {
+            if (closedAtNanos.size >= 16) {
+                closedAtNanos.entries.minByOrNull { it.value }?.let { closedAtNanos.remove(it.key) }
+            }
+            closedAtNanos[url] = System.nanoTime()
+        }
+    }
+
+    private class PacedDataSource(
+        private val delegate: DataSource,
+        private val pacer: StreamReopenPacer,
+    ) : DataSource by delegate {
+        private var url: String? = null
+
+        override fun open(dataSpec: DataSpec): Long {
+            val uri = dataSpec.uri.toString()
+            val relayed = FilmRelay.isRelayUrl(uri)
+            if (!relayed) pacer.beforeOpen(uri)
+            return delegate.open(dataSpec).also { if (!relayed) url = uri }
+        }
+
+        override fun close() {
+            try {
+                delegate.close()
+            } finally {
+                url?.let(pacer::closed)
+                url = null
+            }
+        }
+    }
+
     private companion object {
         /** About half a second of video at 50–60 fps. */
         const val FPS_CHECK_EVERY_FRAMES = 30
@@ -1558,6 +1666,8 @@ class ExoSubtitleEngine(
         const val NO_VIDEO_TIMEOUT_MS = 12_000L
         /** Mid-GOP + software decode needs a much longer first-frame budget — see [noVideoTimeoutMs]. */
         const val NO_VIDEO_TIMEOUT_SOFTWARE_MS = 25_000L
+        /** TCP close is immediate locally, not necessarily at the panel; keep this well below playback recovery waits. */
+        const val REOPEN_AFTER_CLOSE_MS = 100L
 
         /** Failures a different (software) decoder can plausibly fix — see the software rescue in
          *  `onPlayerError`. Everything else (network, source, DRM, renderer/timeout) goes to mpv. */
