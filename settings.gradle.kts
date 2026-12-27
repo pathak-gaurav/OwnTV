@@ -7,6 +7,15 @@ pluginManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
+        if (System.getenv("GITHUB_ACTIONS") == "true") {
+            // GitHub-hosted runners are frequently rate-limited by Maven Central. Use Google's
+            // documented Cloud Storage mirror first on Actions only; official Maven Central remains
+            // the fallback for artifacts newer than the mirror or missing from it.
+            maven {
+                name = "GoogleMavenCentralMirror"
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+            }
+        }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -28,6 +37,15 @@ dependencyResolutionManagement {
             }
         }
         google()
+        if (System.getenv("GITHUB_ACTIONS") == "true") {
+            // GitHub-hosted runners are frequently rate-limited by Maven Central. Use Google's
+            // documented Cloud Storage mirror first on Actions only; official Maven Central remains
+            // the fallback for artifacts newer than the mirror or missing from it.
+            maven {
+                name = "GoogleMavenCentralMirror"
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+            }
+        }
         mavenCentral()
         // OwnTV's own Maven repository — public, no login: tv.own.owntv:core and :player-core
         // (built from https://github.com/ahXN00/OwnTV_Core) and tv.own.owntv:libmpv, the mpv engine
